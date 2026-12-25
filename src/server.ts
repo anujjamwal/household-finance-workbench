@@ -1538,17 +1538,68 @@ function filterTransactions(
   const netCashflow = r2(inflowTotal - outflowTotal);
   const totalAmount = inflowCount === 0 ? outflowTotal : outflowCount === 0 ? inflowTotal : netCashflow;
 
-  const byMerchant = new Map<string, { merchant: string; count: number; total: number }>();
+  const byVendor = new Map<
+    string,
+    {
+      vendor: string;
+      count: number;
+      total: number;
+      min_amount: number;
+      max_amount: number;
+      first_date: string;
+      last_date: string;
+      cat_totals: Map<string, number>;
+      accounts: Set<string>;
+    }
+  >();
   for (const t of sorted) {
     const key = t.canonical_merchant;
-    const cur = byMerchant.get(key) || { merchant: key, count: 0, total: 0 };
+    const cur = byVendor.get(key) || {
+      vendor: key,
+      count: 0,
+      total: 0,
+      min_amount: t.amount,
+      max_amount: t.amount,
+      first_date: t.date,
+      last_date: t.date,
+      cat_totals: new Map<string, number>(),
+      accounts: new Set<string>(),
+    };
     cur.count += 1;
     cur.total = r2(cur.total + t.amount);
-    byMerchant.set(key, cur);
+    if (t.amount < cur.min_amount) cur.min_amount = t.amount;
+    if (t.amount > cur.max_amount) cur.max_amount = t.amount;
+    if (t.date < cur.first_date) cur.first_date = t.date;
+    if (t.date > cur.last_date) cur.last_date = t.date;
+    cur.cat_totals.set(t.category, (cur.cat_totals.get(t.category) || 0) + Math.abs(t.amount));
+    cur.accounts.add(t.account);
+    byVendor.set(key, cur);
   }
-  const topMerchants = [...byMerchant.values()]
-    .sort((a, b) => Math.abs(b.total) - Math.abs(a.total))
-    .slice(0, 10);
+
+  const allVendors = [...byVendor.values()]
+    .map((v) => {
+      let primaryCat = "";
+      let bestCatVal = -1;
+      for (const [cat, val] of v.cat_totals.entries()) {
+        if (val > bestCatVal) { bestCatVal = val; primaryCat = cat; }
+      }
+      return {
+        vendor: v.vendor,
+        count: v.count,
+        total: v.total,
+        avg: r2(v.count ? v.total / v.count : 0),
+        min_amount: r2(v.min_amount),
+        max_amount: r2(v.max_amount),
+        first_date: v.first_date,
+        last_date: v.last_date,
+        primary_category: primaryCat,
+        accounts: [...v.accounts].slice(0, 3),
+      };
+    })
+    .sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
+
+  const topMerchants = allVendors.slice(0, 10).map((v) => ({ merchant: v.vendor, count: v.count, total: v.total }));
+  const vendors = allVendors.slice(0, 250);
 
   const offset = Math.max(0, opts.offset ?? 0);
   const limit = Math.min(250, Math.max(1, opts.limit ?? 100));
@@ -1565,6 +1616,8 @@ function filterTransactions(
     offset,
     limit,
     returned_count: page.length,
+    vendor_count: byVendor.size,
+    vendors,
     top_merchants: topMerchants,
     transactions: page,
   };
@@ -1624,7 +1677,7 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
 
 const server = new McpServer({
   name: "household-finance",
-  version: "2.3.0",
+  version: "2.4.0",
 });
 
 // UI Resource

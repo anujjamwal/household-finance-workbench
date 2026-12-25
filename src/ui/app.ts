@@ -43,6 +43,19 @@ interface Txn {
   reclassified_to_travel?: boolean;
 }
 
+interface VendorStat {
+  vendor: string;
+  count: number;
+  total: number;
+  avg: number;
+  min_amount: number;
+  max_amount: number;
+  first_date: string;
+  last_date: string;
+  primary_category: string;
+  accounts: string[];
+}
+
 interface TxnQueryResult {
   total_count: number;
   total_amount: number;
@@ -54,6 +67,8 @@ interface TxnQueryResult {
   offset: number;
   limit: number;
   returned_count: number;
+  vendor_count?: number;
+  vendors?: VendorStat[];
   top_merchants: Array<{ merchant: string; count: number; total: number }>;
   transactions: Txn[];
 }
@@ -257,11 +272,14 @@ const state = {
   selectedReportId: "" as string,
   reportSearch: "",
   reprocessing: false,
+  txViewMode: "list" as "list" | "vendors",
+  spendingViewMode: "categories" as "categories" | "vendors",
   tableSort: {
     trips: { col: "start_date", dir: "asc" as "asc" | "desc" },
     subs: { col: "run_rate_2027", dir: "desc" as "asc" | "desc" },
     rules: { col: "match_total", dir: "desc" as "asc" | "desc" },
     rawMerchants: { col: "total", dir: "desc" as "asc" | "desc" },
+    vendors: { col: "total", dir: "desc" as "asc" | "desc" },
   },
   txFilters: {
     search: "",
@@ -454,7 +472,7 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => el.classList.remove("show"), 3600);
 }
 
-const app = new App({ name: "Household Finance Workbench", version: "2.3.0" }, {});
+const app = new App({ name: "Household Finance Workbench", version: "2.4.0" }, {});
 
 async function askGemini(prompt: string) {
   if (!prompt.trim()) return;
@@ -551,7 +569,9 @@ async function callTool<T = any>(name: string, args: Record<string, unknown>): P
 
 function applyServerDashboardUpdate(dash: DashboardPayload, keepTab = true) {
   hydrate(dash, keepTab);
-  if (keepTab && state.tab === "transactions") runTxnQuery();
+  if (keepTab && (state.tab === "transactions" || (state.tab === "spending" && state.spendingViewMode === "vendors"))) {
+    runTxnQuery();
+  }
 }
 
 async function runTxnQuery() {
@@ -820,11 +840,186 @@ function renderOverview(): string {
   `;
 }
 
+function renderExpenseFilterBar(res: TxnQueryResult, showTxSort: boolean): string {
+  const d = state.data!;
+  const f = state.txFilters;
+  const months = ["ALL", ...d.monthly.map((m) => m.ym)];
+  const sources = ["ALL", ...(d.facets.sources || [])];
+  const members = ["ALL", ...(d.facets.members || [])];
+
+  return `
+      <div class="filters">
+        <input id="tx-search" class="input" style="min-width:190px;flex:1;" placeholder="Search vendor, category, note, TX-ID, date..." value="${esc(f.search)}" />
+        <select id="tx-flow" class="select">
+          <option value="spend" ${f.flow === "spend" ? "selected" : ""}>Purchases &amp; Credits</option>
+          <option value="inflow" ${f.flow === "inflow" ? "selected" : ""}>Income / Inflows</option>
+          <option value="credit" ${f.flow === "credit" ? "selected" : ""}>Refunds &amp; Credits Only</option>
+          <option value="ALL" ${f.flow === "ALL" ? "selected" : ""}>All Cash Flows</option>
+        </select>
+        <select id="tx-source" class="select">${sources.map((s) => `<option value="${esc(s)}" ${f.source === s ? "selected" : ""}>${s === "ALL" ? "All Sources" : esc(s)}</option>`).join("")}</select>
+        <select id="tx-who" class="select">${members.map((m) => `<option value="${esc(m)}" ${f.who === m ? "selected" : ""}>${m === "ALL" ? "All Members" : esc(m)}</option>`).join("")}</select>
+        <select id="tx-month" class="select">${months.map((m) => `<option value="${m}" ${f.month === m ? "selected" : ""}>${m === "ALL" ? "All Months" : m}</option>`).join("")}</select>
+        <select id="tx-cat" class="select" style="max-width:210px;">
+          <option value="ALL" ${f.category === "ALL" ? "selected" : ""}>All Categories</option>
+          ${d.facets.categories.map((c) => `<option value="${esc(c)}" ${f.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+        </select>
+        <select id="tx-trip" class="select" style="max-width:185px;">
+          <option value="ALL" ${f.trip === "ALL" ? "selected" : ""}>All Trips &amp; Home</option>
+          <option value="ANY_TRIP" ${f.trip === "ANY_TRIP" ? "selected" : ""}>✈ Any Trip</option>
+          <option value="IN_TRIP_RECLASSIFIED" ${f.trip === "IN_TRIP_RECLASSIFIED" ? "selected" : ""}>✈ In-Trip Food/Rides</option>
+          <option value="UNASSIGNED_TRAVEL" ${f.trip === "UNASSIGNED_TRAVEL" ? "selected" : ""}>⚠ Unassigned Travel</option>
+          <option value="HOME_ONLY" ${f.trip === "HOME_ONLY" ? "selected" : ""}>🏠 At Home Only</option>
+          ${(d.travel_intel?.trips || []).map((tr) => `<option value="${esc(tr.id)}" ${f.trip === tr.id ? "selected" : ""}>✈ ${esc(tr.name)}</option>`).join("")}
+        </select>
+        <select id="tx-tag" class="select" style="max-width:155px;">
+          <option value="ALL" ${f.tag === "ALL" ? "selected" : ""}>All Tags</option>
+          ${(d.facets.tags || []).map((tg) => `<option value="${esc(tg)}" ${f.tag === tg ? "selected" : ""}>#${esc(tg)}</option>`).join("")}
+        </select>
+        <select id="tx-cls" class="select">
+          <option value="ALL" ${f.classification_status === "ALL" ? "selected" : ""}>All Classifiers</option>
+          <option value="edited" ${f.classification_status === "edited" ? "selected" : ""}>✎ Edited (Localized)</option>
+          <option value="has_note" ${f.classification_status === "has_note" ? "selected" : ""}>📝 Has Note</option>
+          <option value="unmapped" ${f.classification_status === "unmapped" ? "selected" : ""}>🤖 Unmapped (Needs LLM)</option>
+          <option value="rule" ${f.classification_status === "rule" ? "selected" : ""}>Merchant Rule</option>
+          <option value="deterministic" ${f.classification_status === "deterministic" ? "selected" : ""}>Deterministic</option>
+          <option value="manual" ${f.classification_status === "manual" ? "selected" : ""}>Manual Override</option>
+        </select>
+        ${showTxSort ? `<select id="tx-sort" class="select">
+          <option value="date_desc" ${f.sort === "date_desc" ? "selected" : ""}>Newest First</option>
+          <option value="date_asc" ${f.sort === "date_asc" ? "selected" : ""}>Oldest First</option>
+          <option value="amount_desc" ${f.sort === "amount_desc" ? "selected" : ""}>Largest First</option>
+          <option value="amount_asc" ${f.sort === "amount_asc" ? "selected" : ""}>Credits / Smallest</option>
+          <option value="merchant_asc" ${f.sort === "merchant_asc" ? "selected" : ""}>Merchant (A–Z)</option>
+          <option value="merchant_desc" ${f.sort === "merchant_desc" ? "selected" : ""}>Merchant (Z–A)</option>
+          <option value="category_asc" ${f.sort === "category_asc" ? "selected" : ""}>Category (A–Z)</option>
+          <option value="account_asc" ${f.sort === "account_asc" ? "selected" : ""}>Account (A–Z)</option>
+        </select>` : ""}
+        <button id="tx-reset" class="btn btn-sm">Reset</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd-2);">
+        <div>
+          <strong>${res.total_count.toLocaleString()}</strong> txns across <strong>${(res.vendor_count ?? (res.vendors || []).length).toLocaleString()}</strong> vendors •
+          ${(res.inflow_count ?? 0) > 0 && (res.outflow_count ?? 0) > 0
+            ? `Spend: <strong class="mono">${fmt(res.outflow_total ?? 0, 2)}</strong> • Inflows: <strong class="mono" style="color:var(--c-success)">+${fmt(res.inflow_total ?? 0, 2)}</strong> • Net Cash Flow: <strong class="mono">${fmt(res.net_cashflow ?? 0, 2)}</strong>`
+            : (res.inflow_count ?? 0) > 0
+              ? `Total Inflows: <strong class="mono" style="color:var(--c-success)">+${fmt(res.inflow_total ?? res.total_amount, 2)}</strong>`
+              : `Net Spend: <strong class="mono">${fmt(res.outflow_total ?? res.total_amount, 2)}</strong>`}
+          ${state.txLoading ? `<span class="badge badge-info" style="margin-left:6px;">Querying...</span>` : ""}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="tx-attach" class="btn btn-sm">Attach Slice to Gemini</button>
+          <button id="tx-ask" class="btn btn-sm btn-primary">Ask Gemini About Slice</button>
+        </div>
+      </div>`;
+}
+
+function renderVendorTable(res: TxnQueryResult): string {
+  const vendors = res.vendors || [];
+  const vs = state.tableSort.vendors;
+  const sorted = sortByCol(vendors, vs.col, vs.dir, (v, c) => {
+    if (c === "vendor") return v.vendor;
+    if (c === "primary_category") return v.primary_category;
+    if (c === "count") return v.count;
+    if (c === "avg") return v.avg;
+    if (c === "max_amount") return v.max_amount;
+    if (c === "last_date") return v.last_date;
+    return v.total;
+  });
+
+  const absTotalBase = Math.max(1, vendors.reduce((a, v) => a + Math.abs(v.total), 0));
+  const maxVendorAmt = Math.max(1, ...vendors.map((v) => Math.abs(v.total)));
+  const topByCost = vendors.length ? [...vendors].sort((a, b) => b.total - a.total)[0] : null;
+  const topByFreq = vendors.length ? [...vendors].sort((a, b) => b.count - a.count || b.total - a.total)[0] : null;
+  const overallAvg = res.total_count > 0 ? (res.outflow_total ?? res.total_amount) / res.total_count : 0;
+
+  return `
+    <div class="grid-kpi" style="margin-top:10px;">
+      <div class="card" style="background:var(--bg-1);padding:10px 12px;">
+        <div class="kpi-label">Unique Vendors</div>
+        <div class="kpi-val" style="font-size:17px;">${(res.vendor_count ?? vendors.length).toLocaleString()}</div>
+        <div class="kpi-sub">${res.total_count.toLocaleString()} total visits • Avg ${fmt(overallAvg, 2)}/visit</div>
+      </div>
+      ${topByCost ? `<div class="card" style="background:var(--bg-1);padding:10px 12px;">
+        <div class="kpi-label">Highest Spend Vendor</div>
+        <div class="kpi-val" style="font-size:17px;">${fmt(topByCost.total, 0)}</div>
+        <div class="kpi-sub">${esc(topByCost.vendor)} (${topByCost.count}x)</div>
+      </div>` : ""}
+      ${topByFreq ? `<div class="card" style="background:var(--bg-1);padding:10px 12px;">
+        <div class="kpi-label">Most Frequent Vendor</div>
+        <div class="kpi-val" style="font-size:17px;color:var(--c-info)">${topByFreq.count} visits</div>
+        <div class="kpi-sub">${esc(topByFreq.vendor)} (${fmt(topByFreq.total, 0)} total)</div>
+      </div>` : ""}
+    </div>
+
+    <div class="table-wrap" style="margin-top:10px;max-height:540px;overflow-y:auto;">
+      <table>
+        <thead><tr>
+          ${thSort("vendors", "vendor", "Vendor", vs.col, vs.dir)}
+          ${thSort("vendors", "primary_category", "Primary Category", vs.col, vs.dir)}
+          ${thSort("vendors", "count", "Visits (Freq)", vs.col, vs.dir, true)}
+          ${thSort("vendors", "total", "Total Cost", vs.col, vs.dir, true)}
+          ${thSort("vendors", "avg", "Avg / Visit", vs.col, vs.dir, true)}
+          ${thSort("vendors", "max_amount", "Min – Max", vs.col, vs.dir, true)}
+          ${thSort("vendors", "last_date", "Last Visit", vs.col, vs.dir)}
+          <th>Actions</th>
+        </tr></thead>
+        <tbody>
+          ${sorted.map((v) => {
+            const sharePct = (Math.abs(v.total) / absTotalBase) * 100;
+            const barPct = Math.min(100, (Math.abs(v.total) / maxVendorAmt) * 100);
+            return `<tr>
+              <td>
+                <strong>${esc(v.vendor)}</strong>
+                <div class="kpi-sub">${esc(v.accounts.join(", "))}</div>
+              </td>
+              <td>${esc(v.primary_category)}</td>
+              <td class="num mono">
+                <strong>${v.count}x</strong>
+                <div class="kpi-sub">${res.total_count ? ((v.count / res.total_count) * 100).toFixed(1) : "0.0"}%</div>
+              </td>
+              <td class="num" style="min-width:130px;">
+                <div class="mono" style="color:${v.total < 0 ? "var(--c-success)" : "var(--tx-1)"}"><strong>${fmt(v.total, 2)}</strong> <span class="kpi-sub">(${sharePct.toFixed(1)}%)</span></div>
+                <div class="bar-track" style="height:4px;margin-top:4px;"><div class="bar-fill" style="width:${barPct}%;background:${v.total < 0 ? "var(--c-success)" : "var(--chart-1)"}"></div></div>
+              </td>
+              <td class="num mono">${fmt(v.avg, 2)}</td>
+              <td class="num mono"><span class="kpi-sub">${fmt(v.min_amount, 0)} – ${fmt(v.max_amount, 0)}</span></td>
+              <td class="mono" style="white-space:nowrap;">${esc(v.last_date)}<div class="kpi-sub">First: ${esc(v.first_date)}</div></td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" data-drill-vendor="${esc(v.vendor)}">Txns</button>
+                <button class="btn btn-sm" data-ask="Analyze my spending at '${v.vendor}' (${v.count} visits totaling ${fmt(v.total, 2)}, avg ${fmt(v.avg, 2)}/visit) using query_transactions(search='${v.vendor}') and suggest any optimization or subscription savings.">Ask</button>
+              </td>
+            </tr>`;
+          }).join("") || `<tr><td colspan="8" class="empty-state">No vendors match the current filters.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    ${(res.vendor_count ?? 0) > vendors.length ? `<div class="kpi-sub" style="margin-top:6px;">Showing top ${vendors.length} of ${res.vendor_count} matched vendors by total spend. Narrow filters to inspect long-tail vendors.</div>` : ""}
+  `;
+}
+
 function renderSpending(): string {
   const d = state.data!;
   const amz = d.amazon;
   const ti = d.travel_intel;
+  const res = state.txResult || d.initialTransactions;
   return `
+    <div class="card" style="padding:10px 14px;">
+      <div class="card-title" style="margin:0;flex-wrap:wrap;">
+        <span>Expense Breakdowns</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm ${state.spendingViewMode === "categories" ? "btn-primary" : ""}" data-spending-view="categories">📊 By Category &amp; Tier</button>
+          <button class="btn btn-sm ${state.spendingViewMode === "vendors" ? "btn-primary" : ""}" data-spending-view="vendors">🏪 By Vendor (Frequency &amp; Cost)</button>
+        </div>
+      </div>
+    </div>
+
+    ${state.spendingViewMode === "vendors" ? `
+      <div class="card">
+        ${renderExpenseFilterBar(res, false)}
+        ${renderVendorTable(res)}
+      </div>
+    ` : `
     ${ti ? `<div class="card" style="border-color:var(--c-info);background:var(--accent-soft);">
       <div class="card-title" style="margin-bottom:4px;">
         <span>✈ Travel Intelligence: ${ti.rollup_mode ? "ON — In-Trip Dining, Groceries & Rides Rolled into Travel" : "Tag-Only Mode — In-Trip Spend Kept in Base Categories"}</span>
@@ -920,6 +1115,7 @@ function renderSpending(): string {
         }).join("")}
       </div>`;
     }).join("")}
+    `}
   `;
 }
 
@@ -1136,10 +1332,6 @@ function renderTransactions(): string {
   const d = state.data!;
   const f = state.txFilters;
   const res = state.txResult || d.initialTransactions;
-  const months = ["ALL", ...d.monthly.map((m) => m.ym)];
-  const sources = ["ALL", ...(d.facets.sources || [])];
-  const members = ["ALL", ...(d.facets.members || [])];
-
   const topM = (res.top_merchants || []).slice(0, 6).map((m) => `<span class="badge badge-muted">${esc(m.merchant.slice(0, 26))} (${m.count}x: ${fmt(m.total, 0)})</span>`).join(" ");
 
   const rows = (res.transactions || []).map((t) => `
@@ -1174,94 +1366,43 @@ function renderTransactions(): string {
 
   return `
     <div class="card">
-      <div class="filters">
-        <input id="tx-search" class="input" style="min-width:190px;flex:1;" placeholder="Search merchant, category, note, TX-ID, date..." value="${esc(f.search)}" />
-        <select id="tx-flow" class="select">
-          <option value="spend" ${f.flow === "spend" ? "selected" : ""}>Purchases &amp; Credits</option>
-          <option value="inflow" ${f.flow === "inflow" ? "selected" : ""}>Income / Inflows</option>
-          <option value="credit" ${f.flow === "credit" ? "selected" : ""}>Refunds &amp; Credits Only</option>
-          <option value="ALL" ${f.flow === "ALL" ? "selected" : ""}>All Cash Flows</option>
-        </select>
-        <select id="tx-source" class="select">${sources.map((s) => `<option value="${esc(s)}" ${f.source === s ? "selected" : ""}>${s === "ALL" ? "All Sources" : esc(s)}</option>`).join("")}</select>
-        <select id="tx-who" class="select">${members.map((m) => `<option value="${esc(m)}" ${f.who === m ? "selected" : ""}>${m === "ALL" ? "All Members" : esc(m)}</option>`).join("")}</select>
-        <select id="tx-month" class="select">${months.map((m) => `<option value="${m}" ${f.month === m ? "selected" : ""}>${m === "ALL" ? "All Months" : m}</option>`).join("")}</select>
-        <select id="tx-cat" class="select" style="max-width:210px;">
-          <option value="ALL" ${f.category === "ALL" ? "selected" : ""}>All Categories</option>
-          ${d.facets.categories.map((c) => `<option value="${esc(c)}" ${f.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
-        </select>
-        <select id="tx-trip" class="select" style="max-width:185px;">
-          <option value="ALL" ${f.trip === "ALL" ? "selected" : ""}>All Trips &amp; Home</option>
-          <option value="ANY_TRIP" ${f.trip === "ANY_TRIP" ? "selected" : ""}>✈ Any Trip</option>
-          <option value="IN_TRIP_RECLASSIFIED" ${f.trip === "IN_TRIP_RECLASSIFIED" ? "selected" : ""}>✈ In-Trip Food/Rides</option>
-          <option value="UNASSIGNED_TRAVEL" ${f.trip === "UNASSIGNED_TRAVEL" ? "selected" : ""}>⚠ Unassigned Travel</option>
-          <option value="HOME_ONLY" ${f.trip === "HOME_ONLY" ? "selected" : ""}>🏠 At Home Only</option>
-          ${(d.travel_intel?.trips || []).map((tr) => `<option value="${esc(tr.id)}" ${f.trip === tr.id ? "selected" : ""}>✈ ${esc(tr.name)}</option>`).join("")}
-        </select>
-        <select id="tx-tag" class="select" style="max-width:155px;">
-          <option value="ALL" ${f.tag === "ALL" ? "selected" : ""}>All Tags</option>
-          ${(d.facets.tags || []).map((tg) => `<option value="${esc(tg)}" ${f.tag === tg ? "selected" : ""}>#${esc(tg)}</option>`).join("")}
-        </select>
-        <select id="tx-cls" class="select">
-          <option value="ALL" ${f.classification_status === "ALL" ? "selected" : ""}>All Classifiers</option>
-          <option value="edited" ${f.classification_status === "edited" ? "selected" : ""}>✎ Edited (Localized)</option>
-          <option value="has_note" ${f.classification_status === "has_note" ? "selected" : ""}>📝 Has Note</option>
-          <option value="unmapped" ${f.classification_status === "unmapped" ? "selected" : ""}>🤖 Unmapped (Needs LLM)</option>
-          <option value="rule" ${f.classification_status === "rule" ? "selected" : ""}>Merchant Rule</option>
-          <option value="deterministic" ${f.classification_status === "deterministic" ? "selected" : ""}>Deterministic</option>
-          <option value="manual" ${f.classification_status === "manual" ? "selected" : ""}>Manual Override</option>
-        </select>
-        <select id="tx-sort" class="select">
-          <option value="date_desc" ${f.sort === "date_desc" ? "selected" : ""}>Newest First</option>
-          <option value="date_asc" ${f.sort === "date_asc" ? "selected" : ""}>Oldest First</option>
-          <option value="amount_desc" ${f.sort === "amount_desc" ? "selected" : ""}>Largest First</option>
-          <option value="amount_asc" ${f.sort === "amount_asc" ? "selected" : ""}>Credits / Smallest</option>
-          <option value="merchant_asc" ${f.sort === "merchant_asc" ? "selected" : ""}>Merchant (A–Z)</option>
-          <option value="merchant_desc" ${f.sort === "merchant_desc" ? "selected" : ""}>Merchant (Z–A)</option>
-          <option value="category_asc" ${f.sort === "category_asc" ? "selected" : ""}>Category (A–Z)</option>
-          <option value="account_asc" ${f.sort === "account_asc" ? "selected" : ""}>Account (A–Z)</option>
-        </select>
-        <button id="tx-reset" class="btn btn-sm">Reset</button>
-      </div>
-
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd-2);">
-        <div>
-          <strong>${res.total_count.toLocaleString()}</strong> matched •
-          ${(res.inflow_count ?? 0) > 0 && (res.outflow_count ?? 0) > 0
-            ? `Spend: <strong class="mono">${fmt(res.outflow_total ?? 0, 2)}</strong> • Inflows: <strong class="mono" style="color:var(--c-success)">+${fmt(res.inflow_total ?? 0, 2)}</strong> • Net Cash Flow: <strong class="mono">${fmt(res.net_cashflow ?? 0, 2)}</strong>`
-            : (res.inflow_count ?? 0) > 0
-              ? `Total Inflows: <strong class="mono" style="color:var(--c-success)">+${fmt(res.inflow_total ?? res.total_amount, 2)}</strong>`
-              : `Net Spend: <strong class="mono">${fmt(res.outflow_total ?? res.total_amount, 2)}</strong>`}
-          ${state.txLoading ? `<span class="badge badge-info" style="margin-left:6px;">Querying...</span>` : ""}
-        </div>
+      <div class="card-title" style="flex-wrap:wrap;margin-bottom:10px;">
+        <span>Expenses &amp; Vendor Frequency</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button id="tx-attach" class="btn btn-sm">Attach Slice to Gemini</button>
-          <button id="tx-ask" class="btn btn-sm btn-primary">Ask Gemini About Slice</button>
+          <button class="btn btn-sm ${state.txViewMode === "list" ? "btn-primary" : ""}" data-tx-view="list">📋 Transactions (${res.total_count.toLocaleString()})</button>
+          <button class="btn btn-sm ${state.txViewMode === "vendors" ? "btn-primary" : ""}" data-tx-view="vendors">🏪 By Vendor (${(res.vendor_count ?? (res.vendors || []).length).toLocaleString()})</button>
         </div>
       </div>
 
-      ${topM ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;"><span class="kpi-sub">Top in slice:</span> ${topM}</div>` : ""}
+      ${renderExpenseFilterBar(res, state.txViewMode === "list")}
 
-      <div class="table-wrap" style="margin-top:10px;max-height:480px;overflow-y:auto;">
-        <table>
-          <thead><tr>
-            ${thTxSort("date", "Date")}
-            ${thTxSort("merchant", "Merchant")}
-            ${thTxSort("account", "Account")}
-            ${thTxSort("category", "Category & Tier")}
-            ${thTxSort("amount", "Amount", true)}
-            <th>Edit</th>
-          </tr></thead>
-          <tbody>${rows || `<tr><td colspan="6" class="empty-state">No matching transactions</td></tr>`}</tbody>
-        </table>
-      </div>
+      ${state.txViewMode === "vendors"
+        ? renderVendorTable(res)
+        : `
+          ${topM ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;"><span class="kpi-sub">Top in slice:</span> ${topM}</div>` : ""}
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
-        <span class="kpi-sub">Showing ${res.total_count === 0 ? 0 : f.offset + 1}–${f.offset + res.returned_count} of ${res.total_count}</span>
-        <div style="display:flex;gap:6px;">
-          <button id="tx-prev" class="btn btn-sm" ${hasPrev ? "" : "disabled"}>Prev</button>
-          <button id="tx-next" class="btn btn-sm" ${hasNext ? "" : "disabled"}>Next</button>
-        </div>
-      </div>
+          <div class="table-wrap" style="margin-top:10px;max-height:480px;overflow-y:auto;">
+            <table>
+              <thead><tr>
+                ${thTxSort("date", "Date")}
+                ${thTxSort("merchant", "Merchant")}
+                ${thTxSort("account", "Account")}
+                ${thTxSort("category", "Category & Tier")}
+                ${thTxSort("amount", "Amount", true)}
+                <th>Edit</th>
+              </tr></thead>
+              <tbody>${rows || `<tr><td colspan="6" class="empty-state">No matching transactions</td></tr>`}</tbody>
+            </table>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+            <span class="kpi-sub">Showing ${res.total_count === 0 ? 0 : f.offset + 1}–${f.offset + res.returned_count} of ${res.total_count}</span>
+            <div style="display:flex;gap:6px;">
+              <button id="tx-prev" class="btn btn-sm" ${hasPrev ? "" : "disabled"}>Prev</button>
+              <button id="tx-next" class="btn btn-sm" ${hasNext ? "" : "disabled"}>Next</button>
+            </div>
+          </div>
+        `}
     </div>
   `;
 }
@@ -1922,9 +2063,34 @@ function bindMainEvents() {
       if (cur.col === col) cur.dir = cur.dir === "asc" ? "desc" : "asc";
       else {
         cur.col = col;
-        cur.dir = ["name", "start_date", "status", "flag", "canonical_name", "category", "raw_merchant"].includes(col) ? "asc" : "desc";
+        cur.dir = ["name", "start_date", "status", "flag", "canonical_name", "category", "raw_merchant", "vendor", "primary_category"].includes(col) ? "asc" : "desc";
       }
       renderMain();
+    });
+  });
+
+  // View toggles for Expenses (Transactions vs By Vendor) & Breakdowns (Categories vs By Vendor)
+  main.querySelectorAll<HTMLElement>("[data-tx-view]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.txViewMode = el.dataset.txView as "list" | "vendors";
+      renderMain();
+      if (!state.txResult) runTxnQuery();
+    });
+  });
+  main.querySelectorAll<HTMLElement>("[data-spending-view]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.spendingViewMode = el.dataset.spendingView as "categories" | "vendors";
+      renderMain();
+      if (state.spendingViewMode === "vendors" && !state.txResult) runTxnQuery();
+    });
+  });
+  main.querySelectorAll<HTMLElement>("[data-drill-vendor]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.tab = "transactions";
+      state.txViewMode = "list";
+      state.txFilters = { ...state.txFilters, search: el.dataset.drillVendor!, offset: 0 };
+      renderAll();
+      runTxnQuery();
     });
   });
 
