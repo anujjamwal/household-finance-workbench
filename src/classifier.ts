@@ -145,18 +145,18 @@ const PATTERNS: Array<{
     amexCats: ["Transportation-Fuel", "Transportation-Parking Charges", "Transportation-Tolls & Fees"],
   },
 
-  // Tier 1: Food Delivery
+  // Tier 1: Dining — Food Delivery
   {
     tier: "1. Core Household Living",
-    category: "Food Delivery (Grubhub & Uber Eats)",
+    category: "Dining — Food Delivery",
     tag: "food-delivery",
     rx: /\b(GRUBHUB|UBER\s*EATS|UBEREATS|DOORDASH|POSTMATES|CAVIAR|SEAMLESS|DELIVEROO|SWIGGY|ZOMATO|KULUD HOME DELIVERY)\b/i,
   },
 
-  // Tier 1: Coffee, Cafes & Bakeries
+  // Tier 1: Dining — Restaurants & Dining (merged with Cafes, Coffee & Bakeries)
   {
     tier: "1. Core Household Living",
-    category: "Coffee, Cafes & Bakeries",
+    category: "Dining — Restaurants & Dining",
     tag: "cafe-bakery",
     rx: /\b(STARBUCKS|DUNKIN|PEET'S COFFEE|BLUE BOTTLE|PHILZ COFFEE|TATTE BAKERY|PARIS BAGUETTE|CAFE|CAFFE|COFFEE|BAKERY|BAECKEREI|BAGEL|GELATO|ICE CREAM|DONUT|DOUGHNUT|BOBA|TEA HOUSE|PATISSERIE|CREPE|CUPCAKE|DESSERT|PANERA BREAD|COSTA COFFEE|TIM HORTONS|PRET A MANGER|BRIDGEHEAD|KETTLEMAN)\b/i,
     amexCats: ["Restaurant-Bar & Café"],
@@ -172,10 +172,10 @@ const PATTERNS: Array<{
     appleCats: ["Grocery"],
   },
 
-  // Tier 1: Restaurants & Dining
+  // Tier 1: Dining — Restaurants & Dining
   {
     tier: "1. Core Household Living",
-    category: "Restaurants & Dining",
+    category: "Dining — Restaurants & Dining",
     tag: "restaurant",
     rx: /\b(RESTAURANT|BISTRO|GRILL|GRILLE|TAVERNA|TAVERN|STEAKHOUSE|SUSHI|RAMEN|THAI|INDIAN|CURRY|TANDOORI|KABOB|KEBAB|PIZZA|PIZZERIA|BURGER|TACO|TAQUERIA|CANTINA|CHIPOTLE|CAVA|SWEETGREEN|SHAKE SHACK|FIVE GUYS|CHICK-FIL-A|PANDA EXPRESS|NANDO'S|CHEESECAKE FACTORY|CRACKER BARREL|OLIVE GARDEN|FIRST WATCH|DINER|KITCHEN|BAR & GRILL|BREWERY|PUB|EATERY|NOODLE|PHO |BBQ|BARBEQUE|DELI|SANDWICH|SUBWAY|WENDY'S|MCDONALD'S)\b/i,
     amexCats: ["Restaurant-Restaurant"],
@@ -299,6 +299,7 @@ export function classifyDeterministic(input: {
   for (const p of PATTERNS) {
     if (p.rx.test(hay)) {
       tags.add(p.tag);
+      if (p.category.startsWith("Dining")) tags.add("dining");
       return {
         unmasked_merchant: clean,
         was_unmasked: wasUnmasked,
@@ -317,6 +318,7 @@ export function classifyDeterministic(input: {
   for (const p of PATTERNS) {
     if ((amx && p.amexCats?.includes(amx)) || (apl && p.appleCats?.includes(apl))) {
       tags.add(p.tag);
+      if (p.category.startsWith("Dining")) tags.add("dining");
       return {
         unmasked_merchant: clean,
         was_unmasked: wasUnmasked,

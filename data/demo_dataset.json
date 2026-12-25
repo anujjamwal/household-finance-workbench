@@ -1,36 +1,36 @@
 {
   "meta": {
-    "household": "Demo Household (Sample Data \u2014 Configure Your Folders in Setup)",
-    "period": "Jan 1 \u2013 Jun 30, 2026 (Synthetic Demo)",
+    "household": "Demo Household (Sample Data — Configure Your Folders in Setup)",
+    "period": "Jan 1 – Jun 30, 2026 (Synthetic Demo)",
     "generated": "2026-06-30",
     "verified_checks": "Synthetic Demo Mode",
-    "itemized_coverage_pct": 100.0,
+    "itemized_coverage_pct": 100,
     "report_path": "",
     "is_demo": true
   },
   "kpis": {
-    "external_inflows": 93600.0,
+    "external_inflows": 93600,
     "total_economic_outflow": 58599.24,
     "core_living": 50149.24,
     "core_living_normalized": 50149.24,
     "home_build_capital": 0,
     "business_llc": 0,
-    "taxes_remittances_wealth": 8450.0,
+    "taxes_remittances_wealth": 8450,
     "other_cards_unitemized": 0,
-    "hsbc_close_bal": 18500.0,
-    "due_next_21_days": 5800.0,
-    "travel_total": 2437.0
+    "hsbc_close_bal": 18500,
+    "due_next_21_days": 5800,
+    "travel_total": 2437
   },
   "tiers": [],
   "monthly": [
     {
       "ym": "2026-01",
       "label": "Jan '26",
-      "payroll": 15600.0,
+      "payroll": 15600,
       "equity": 0,
       "other_in": 0,
       "net_sav": 0,
-      "fixed_bank": 5800.0,
+      "fixed_bank": 5800,
       "amex": 3720.29,
       "apple": 44.8,
       "hsbc_cc": 0
@@ -38,11 +38,11 @@
     {
       "ym": "2026-02",
       "label": "Feb '26",
-      "payroll": 15600.0,
+      "payroll": 15600,
       "equity": 0,
       "other_in": 0,
       "net_sav": 0,
-      "fixed_bank": 5800.0,
+      "fixed_bank": 5800,
       "amex": 1732.29,
       "apple": 44.8,
       "hsbc_cc": 0
@@ -50,11 +50,11 @@
     {
       "ym": "2026-03",
       "label": "Mar '26",
-      "payroll": 15600.0,
+      "payroll": 15600,
       "equity": 0,
       "other_in": 0,
       "net_sav": 0,
-      "fixed_bank": 5800.0,
+      "fixed_bank": 5800,
       "amex": 2394.79,
       "apple": 44.8,
       "hsbc_cc": 0
@@ -62,11 +62,11 @@
     {
       "ym": "2026-04",
       "label": "Apr '26",
-      "payroll": 15600.0,
+      "payroll": 15600,
       "equity": 0,
       "other_in": 0,
       "net_sav": 0,
-      "fixed_bank": 14670.0,
+      "fixed_bank": 14670,
       "amex": 1694.79,
       "apple": 44.8,
       "hsbc_cc": 0
@@ -74,11 +74,11 @@
     {
       "ym": "2026-05",
       "label": "May '26",
-      "payroll": 15600.0,
+      "payroll": 15600,
       "equity": 0,
       "other_in": 0,
       "net_sav": 0,
-      "fixed_bank": 5800.0,
+      "fixed_bank": 5800,
       "amex": 3535.19,
       "apple": 187.6,
       "hsbc_cc": 0
@@ -86,11 +86,11 @@
     {
       "ym": "2026-06",
       "label": "Jun '26",
-      "payroll": 15600.0,
+      "payroll": 15600,
       "equity": 0,
       "other_in": 0,
       "net_sav": 0,
-      "fixed_bank": 5800.0,
+      "fixed_bank": 5800,
       "amex": 1440.29,
       "apple": 44.8,
       "hsbc_cc": 0
@@ -101,13 +101,13 @@
       "name": "Public Storage Seattle",
       "card": "AMEX Card",
       "freq": "Monthly",
-      "actual_2026": 1020.0,
-      "run_rate_2027": 2340.0,
-      "net_2027": 2340.0,
+      "actual_2026": 1020,
+      "run_rate_2027": 2340,
+      "net_2027": 2340,
       "status": "cut",
-      "flag": "Price Hiked +34% ($145\u2192$195/mo)",
+      "flag": "Price Hiked +34% ($145→$195/mo)",
       "action": "Empty unit and cancel before 1st of month",
-      "savings": 2340.0,
+      "savings": 2340,
       "category": "Storage"
     },
     {
@@ -118,9 +118,9 @@
       "run_rate_2027": 275.88,
       "net_2027": 275.88,
       "status": "audit",
-      "flag": "Price Hiked +28% ($17.99\u2192$22.99/mo)",
+      "flag": "Price Hiked +28% ($17.99→$22.99/mo)",
       "action": "Downgrade or rotate",
-      "savings": 120.0,
+      "savings": 120,
       "category": "Streaming"
     },
     {
@@ -140,9 +140,9 @@
       "name": "Anthropic Claude Pro",
       "card": "Apple Card",
       "freq": "Monthly",
-      "actual_2026": 120.0,
-      "run_rate_2027": 240.0,
-      "net_2027": 240.0,
+      "actual_2026": 120,
+      "run_rate_2027": 240,
+      "net_2027": 240,
       "status": "keep",
       "flag": "Active daily AI tool",
       "action": "Keep",
@@ -155,16 +155,16 @@
       "id": "D-A1",
       "severity": "high",
       "deadline": "Setup",
-      "title": "Running in Demo Mode \u2014 Point to Your Own Statements Folder",
+      "title": "Running in Demo Mode — Point to Your Own Statements Folder",
       "amount": 0,
-      "detail": "Open the \u2699 Setup & Data tab to enter your Statements Folder and Analyses Folder, connect Gmail/Drive, and click Reprocess Statements."
+      "detail": "Open the ⚙ Setup & Data tab to enter your Statements Folder and Analyses Folder, connect Gmail/Drive, and click Reprocess Statements."
     },
     {
       "id": "D-A2",
       "severity": "high",
       "deadline": "Review Queue",
       "title": "4 Unmapped Transactions Ready for Gemini Classification",
-      "amount": 827.0,
+      "amount": 827,
       "detail": "PayPal, Square, Check #4102, and Shopify merchants are queued for Stage 2 LLM review."
     }
   ],
@@ -243,7 +243,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 9200.0,
+      "amount": 9200,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -263,7 +263,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 6400.0,
+      "amount": 6400,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -281,9 +281,9 @@
       "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG19X7A",
       "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG19X7A",
       "tier": "1. Core Household Living",
-      "category": "Housing \u2014 Mortgage, Rent & HOA",
-      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
-      "amount": 3850.0,
+      "category": "Housing — Mortgage, Rent & HOA",
+      "subcategory": "Housing — Mortgage, Rent & HOA",
+      "amount": 3850,
       "flow": "outflow",
       "tags": [
         "housing-mortgage"
@@ -303,7 +303,7 @@
       "tier": "1. Core Household Living",
       "category": "Childcare & Kids Activities",
       "subcategory": "Childcare & Kids Activities",
-      "amount": 1950.0,
+      "amount": 1950,
       "flow": "outflow",
       "tags": [
         "kids"
@@ -383,7 +383,7 @@
       "tier": "1. Core Household Living",
       "category": "Subscriptions, Media, AI Tools & Card Fees",
       "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
-      "amount": 20.0,
+      "amount": 20,
       "flow": "outflow",
       "tags": [
         "subscription"
@@ -403,7 +403,7 @@
       "tier": "1. Core Household Living",
       "category": "Utilities, Telecom & Storage",
       "subcategory": "Utilities, Telecom & Storage",
-      "amount": 145.0,
+      "amount": 145,
       "flow": "outflow",
       "tags": [
         "utilities"
@@ -461,11 +461,12 @@
       "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
       "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 122.4,
       "flow": "outflow",
       "tags": [
+        "dining",
         "restaurant",
         "unmasked-processor"
       ],
@@ -482,12 +483,13 @@
       "merchant": "Blue Bottle Coffee Seattle",
       "unmasked_merchant": "Blue Bottle Coffee Seattle",
       "tier": "1. Core Household Living",
-      "category": "Coffee, Cafes & Bakeries",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Coffee, Cafes & Bakeries",
       "amount": 24.8,
       "flow": "outflow",
       "tags": [
-        "cafe-bakery"
+        "cafe-bakery",
+        "dining"
       ],
       "classification_source": "deterministic",
       "confidence": "high"
@@ -502,11 +504,12 @@
       "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "tier": "1. Core Household Living",
-      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "category": "Dining — Food Delivery",
       "subcategory": "Food Delivery (Grubhub & Uber Eats)",
       "amount": 62.35,
       "flow": "outflow",
       "tags": [
+        "dining",
         "food-delivery"
       ],
       "classification_source": "deterministic",
@@ -522,8 +525,8 @@
       "merchant": "UBER",
       "unmasked_merchant": "UBER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 28.4,
       "flow": "outflow",
       "tags": [
@@ -543,8 +546,8 @@
       "merchant": "SHELL OIL SEATTLE WA",
       "unmasked_merchant": "SHELL OIL SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
-      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "category": "Transportation — Auto Loans, Gas & Parking",
+      "subcategory": "Transportation — Auto Loans, Gas & Parking",
       "amount": 64.1,
       "flow": "outflow",
       "tags": [
@@ -565,7 +568,7 @@
       "tier": "1. Core Household Living",
       "category": "Retail, Amazon & Personal Care",
       "subcategory": "Retail, Amazon & Personal Care",
-      "amount": 197.0,
+      "amount": 197,
       "flow": "outflow",
       "tags": [
         "retail-amazon"
@@ -585,7 +588,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 9200.0,
+      "amount": 9200,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -605,7 +608,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 6400.0,
+      "amount": 6400,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -623,9 +626,9 @@
       "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG29X7A",
       "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG29X7A",
       "tier": "1. Core Household Living",
-      "category": "Housing \u2014 Mortgage, Rent & HOA",
-      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
-      "amount": 3850.0,
+      "category": "Housing — Mortgage, Rent & HOA",
+      "subcategory": "Housing — Mortgage, Rent & HOA",
+      "amount": 3850,
       "flow": "outflow",
       "tags": [
         "housing-mortgage"
@@ -645,7 +648,7 @@
       "tier": "1. Core Household Living",
       "category": "Childcare & Kids Activities",
       "subcategory": "Childcare & Kids Activities",
-      "amount": 1950.0,
+      "amount": 1950,
       "flow": "outflow",
       "tags": [
         "kids"
@@ -725,7 +728,7 @@
       "tier": "1. Core Household Living",
       "category": "Subscriptions, Media, AI Tools & Card Fees",
       "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
-      "amount": 20.0,
+      "amount": 20,
       "flow": "outflow",
       "tags": [
         "subscription"
@@ -745,7 +748,7 @@
       "tier": "1. Core Household Living",
       "category": "Utilities, Telecom & Storage",
       "subcategory": "Utilities, Telecom & Storage",
-      "amount": 145.0,
+      "amount": 145,
       "flow": "outflow",
       "tags": [
         "utilities"
@@ -803,11 +806,12 @@
       "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
       "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 126.4,
       "flow": "outflow",
       "tags": [
+        "dining",
         "restaurant",
         "unmasked-processor"
       ],
@@ -824,12 +828,13 @@
       "merchant": "Blue Bottle Coffee Seattle",
       "unmasked_merchant": "Blue Bottle Coffee Seattle",
       "tier": "1. Core Household Living",
-      "category": "Coffee, Cafes & Bakeries",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Coffee, Cafes & Bakeries",
       "amount": 24.8,
       "flow": "outflow",
       "tags": [
-        "cafe-bakery"
+        "cafe-bakery",
+        "dining"
       ],
       "classification_source": "deterministic",
       "confidence": "high"
@@ -844,11 +849,12 @@
       "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "tier": "1. Core Household Living",
-      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "category": "Dining — Food Delivery",
       "subcategory": "Food Delivery (Grubhub & Uber Eats)",
       "amount": 62.35,
       "flow": "outflow",
       "tags": [
+        "dining",
         "food-delivery"
       ],
       "classification_source": "deterministic",
@@ -864,8 +870,8 @@
       "merchant": "UBER",
       "unmasked_merchant": "UBER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 28.4,
       "flow": "outflow",
       "tags": [
@@ -885,8 +891,8 @@
       "merchant": "SHELL OIL SEATTLE WA",
       "unmasked_merchant": "SHELL OIL SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
-      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "category": "Transportation — Auto Loans, Gas & Parking",
+      "subcategory": "Transportation — Auto Loans, Gas & Parking",
       "amount": 64.1,
       "flow": "outflow",
       "tags": [
@@ -907,7 +913,7 @@
       "tier": "1. Core Household Living",
       "category": "Retail, Amazon & Personal Care",
       "subcategory": "Retail, Amazon & Personal Care",
-      "amount": 209.0,
+      "amount": 209,
       "flow": "outflow",
       "tags": [
         "retail-amazon"
@@ -927,7 +933,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 9200.0,
+      "amount": 9200,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -947,7 +953,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 6400.0,
+      "amount": 6400,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -965,9 +971,9 @@
       "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG39X7A",
       "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG39X7A",
       "tier": "1. Core Household Living",
-      "category": "Housing \u2014 Mortgage, Rent & HOA",
-      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
-      "amount": 3850.0,
+      "category": "Housing — Mortgage, Rent & HOA",
+      "subcategory": "Housing — Mortgage, Rent & HOA",
+      "amount": 3850,
       "flow": "outflow",
       "tags": [
         "housing-mortgage"
@@ -987,7 +993,7 @@
       "tier": "1. Core Household Living",
       "category": "Childcare & Kids Activities",
       "subcategory": "Childcare & Kids Activities",
-      "amount": 1950.0,
+      "amount": 1950,
       "flow": "outflow",
       "tags": [
         "kids"
@@ -1067,7 +1073,7 @@
       "tier": "1. Core Household Living",
       "category": "Subscriptions, Media, AI Tools & Card Fees",
       "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
-      "amount": 20.0,
+      "amount": 20,
       "flow": "outflow",
       "tags": [
         "subscription"
@@ -1087,7 +1093,7 @@
       "tier": "1. Core Household Living",
       "category": "Utilities, Telecom & Storage",
       "subcategory": "Utilities, Telecom & Storage",
-      "amount": 145.0,
+      "amount": 145,
       "flow": "outflow",
       "tags": [
         "utilities"
@@ -1145,11 +1151,12 @@
       "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
       "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 130.4,
       "flow": "outflow",
       "tags": [
+        "dining",
         "restaurant",
         "unmasked-processor"
       ],
@@ -1166,12 +1173,13 @@
       "merchant": "Blue Bottle Coffee Seattle",
       "unmasked_merchant": "Blue Bottle Coffee Seattle",
       "tier": "1. Core Household Living",
-      "category": "Coffee, Cafes & Bakeries",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Coffee, Cafes & Bakeries",
       "amount": 24.8,
       "flow": "outflow",
       "tags": [
-        "cafe-bakery"
+        "cafe-bakery",
+        "dining"
       ],
       "classification_source": "deterministic",
       "confidence": "high"
@@ -1186,11 +1194,12 @@
       "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "tier": "1. Core Household Living",
-      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "category": "Dining — Food Delivery",
       "subcategory": "Food Delivery (Grubhub & Uber Eats)",
       "amount": 62.35,
       "flow": "outflow",
       "tags": [
+        "dining",
         "food-delivery"
       ],
       "classification_source": "deterministic",
@@ -1206,8 +1215,8 @@
       "merchant": "UBER",
       "unmasked_merchant": "UBER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 28.4,
       "flow": "outflow",
       "tags": [
@@ -1227,8 +1236,8 @@
       "merchant": "SHELL OIL SEATTLE WA",
       "unmasked_merchant": "SHELL OIL SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
-      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "category": "Transportation — Auto Loans, Gas & Parking",
+      "subcategory": "Transportation — Auto Loans, Gas & Parking",
       "amount": 64.1,
       "flow": "outflow",
       "tags": [
@@ -1249,7 +1258,7 @@
       "tier": "1. Core Household Living",
       "category": "Retail, Amazon & Personal Care",
       "subcategory": "Retail, Amazon & Personal Care",
-      "amount": 221.0,
+      "amount": 221,
       "flow": "outflow",
       "tags": [
         "retail-amazon"
@@ -1269,7 +1278,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 9200.0,
+      "amount": 9200,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -1289,7 +1298,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 6400.0,
+      "amount": 6400,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -1307,9 +1316,9 @@
       "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG49X7A",
       "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG49X7A",
       "tier": "1. Core Household Living",
-      "category": "Housing \u2014 Mortgage, Rent & HOA",
-      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
-      "amount": 3850.0,
+      "category": "Housing — Mortgage, Rent & HOA",
+      "subcategory": "Housing — Mortgage, Rent & HOA",
+      "amount": 3850,
       "flow": "outflow",
       "tags": [
         "housing-mortgage"
@@ -1329,7 +1338,7 @@
       "tier": "1. Core Household Living",
       "category": "Childcare & Kids Activities",
       "subcategory": "Childcare & Kids Activities",
-      "amount": 1950.0,
+      "amount": 1950,
       "flow": "outflow",
       "tags": [
         "kids"
@@ -1409,7 +1418,7 @@
       "tier": "1. Core Household Living",
       "category": "Subscriptions, Media, AI Tools & Card Fees",
       "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
-      "amount": 20.0,
+      "amount": 20,
       "flow": "outflow",
       "tags": [
         "subscription"
@@ -1429,7 +1438,7 @@
       "tier": "1. Core Household Living",
       "category": "Utilities, Telecom & Storage",
       "subcategory": "Utilities, Telecom & Storage",
-      "amount": 195.0,
+      "amount": 195,
       "flow": "outflow",
       "tags": [
         "utilities"
@@ -1487,11 +1496,12 @@
       "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
       "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 134.4,
       "flow": "outflow",
       "tags": [
+        "dining",
         "restaurant",
         "unmasked-processor"
       ],
@@ -1508,12 +1518,13 @@
       "merchant": "Blue Bottle Coffee Seattle",
       "unmasked_merchant": "Blue Bottle Coffee Seattle",
       "tier": "1. Core Household Living",
-      "category": "Coffee, Cafes & Bakeries",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Coffee, Cafes & Bakeries",
       "amount": 24.8,
       "flow": "outflow",
       "tags": [
-        "cafe-bakery"
+        "cafe-bakery",
+        "dining"
       ],
       "classification_source": "deterministic",
       "confidence": "high"
@@ -1528,11 +1539,12 @@
       "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "tier": "1. Core Household Living",
-      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "category": "Dining — Food Delivery",
       "subcategory": "Food Delivery (Grubhub & Uber Eats)",
       "amount": 62.35,
       "flow": "outflow",
       "tags": [
+        "dining",
         "food-delivery"
       ],
       "classification_source": "deterministic",
@@ -1548,8 +1560,8 @@
       "merchant": "UBER",
       "unmasked_merchant": "UBER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 28.4,
       "flow": "outflow",
       "tags": [
@@ -1569,8 +1581,8 @@
       "merchant": "SHELL OIL SEATTLE WA",
       "unmasked_merchant": "SHELL OIL SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
-      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "category": "Transportation — Auto Loans, Gas & Parking",
+      "subcategory": "Transportation — Auto Loans, Gas & Parking",
       "amount": 64.1,
       "flow": "outflow",
       "tags": [
@@ -1591,7 +1603,7 @@
       "tier": "1. Core Household Living",
       "category": "Retail, Amazon & Personal Care",
       "subcategory": "Retail, Amazon & Personal Care",
-      "amount": 233.0,
+      "amount": 233,
       "flow": "outflow",
       "tags": [
         "retail-amazon"
@@ -1611,7 +1623,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 9200.0,
+      "amount": 9200,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -1631,7 +1643,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 6400.0,
+      "amount": 6400,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -1649,9 +1661,9 @@
       "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG59X7A",
       "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG59X7A",
       "tier": "1. Core Household Living",
-      "category": "Housing \u2014 Mortgage, Rent & HOA",
-      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
-      "amount": 3850.0,
+      "category": "Housing — Mortgage, Rent & HOA",
+      "subcategory": "Housing — Mortgage, Rent & HOA",
+      "amount": 3850,
       "flow": "outflow",
       "tags": [
         "housing-mortgage"
@@ -1671,7 +1683,7 @@
       "tier": "1. Core Household Living",
       "category": "Childcare & Kids Activities",
       "subcategory": "Childcare & Kids Activities",
-      "amount": 1950.0,
+      "amount": 1950,
       "flow": "outflow",
       "tags": [
         "kids"
@@ -1751,7 +1763,7 @@
       "tier": "1. Core Household Living",
       "category": "Subscriptions, Media, AI Tools & Card Fees",
       "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
-      "amount": 20.0,
+      "amount": 20,
       "flow": "outflow",
       "tags": [
         "subscription"
@@ -1771,7 +1783,7 @@
       "tier": "1. Core Household Living",
       "category": "Utilities, Telecom & Storage",
       "subcategory": "Utilities, Telecom & Storage",
-      "amount": 195.0,
+      "amount": 195,
       "flow": "outflow",
       "tags": [
         "utilities"
@@ -1829,11 +1841,12 @@
       "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
       "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 138.4,
       "flow": "outflow",
       "tags": [
+        "dining",
         "restaurant",
         "unmasked-processor"
       ],
@@ -1850,12 +1863,13 @@
       "merchant": "Blue Bottle Coffee Seattle",
       "unmasked_merchant": "Blue Bottle Coffee Seattle",
       "tier": "1. Core Household Living",
-      "category": "Coffee, Cafes & Bakeries",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Coffee, Cafes & Bakeries",
       "amount": 24.8,
       "flow": "outflow",
       "tags": [
-        "cafe-bakery"
+        "cafe-bakery",
+        "dining"
       ],
       "classification_source": "deterministic",
       "confidence": "high"
@@ -1870,11 +1884,12 @@
       "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "tier": "1. Core Household Living",
-      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "category": "Dining — Food Delivery",
       "subcategory": "Food Delivery (Grubhub & Uber Eats)",
       "amount": 62.35,
       "flow": "outflow",
       "tags": [
+        "dining",
         "food-delivery"
       ],
       "classification_source": "deterministic",
@@ -1890,8 +1905,8 @@
       "merchant": "UBER",
       "unmasked_merchant": "UBER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 28.4,
       "flow": "outflow",
       "tags": [
@@ -1911,8 +1926,8 @@
       "merchant": "SHELL OIL SEATTLE WA",
       "unmasked_merchant": "SHELL OIL SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
-      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "category": "Transportation — Auto Loans, Gas & Parking",
+      "subcategory": "Transportation — Auto Loans, Gas & Parking",
       "amount": 64.1,
       "flow": "outflow",
       "tags": [
@@ -1933,7 +1948,7 @@
       "tier": "1. Core Household Living",
       "category": "Retail, Amazon & Personal Care",
       "subcategory": "Retail, Amazon & Personal Care",
-      "amount": 245.0,
+      "amount": 245,
       "flow": "outflow",
       "tags": [
         "retail-amazon"
@@ -1953,7 +1968,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 9200.0,
+      "amount": 9200,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -1973,7 +1988,7 @@
       "tier": "0. External Inflows",
       "category": "Payroll & Salary",
       "subcategory": "Payroll & Salary",
-      "amount": 6400.0,
+      "amount": 6400,
       "flow": "inflow",
       "tags": [
         "inflow"
@@ -1991,9 +2006,9 @@
       "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG69X7A",
       "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG69X7A",
       "tier": "1. Core Household Living",
-      "category": "Housing \u2014 Mortgage, Rent & HOA",
-      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
-      "amount": 3850.0,
+      "category": "Housing — Mortgage, Rent & HOA",
+      "subcategory": "Housing — Mortgage, Rent & HOA",
+      "amount": 3850,
       "flow": "outflow",
       "tags": [
         "housing-mortgage"
@@ -2013,7 +2028,7 @@
       "tier": "1. Core Household Living",
       "category": "Childcare & Kids Activities",
       "subcategory": "Childcare & Kids Activities",
-      "amount": 1950.0,
+      "amount": 1950,
       "flow": "outflow",
       "tags": [
         "kids"
@@ -2093,7 +2108,7 @@
       "tier": "1. Core Household Living",
       "category": "Subscriptions, Media, AI Tools & Card Fees",
       "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
-      "amount": 20.0,
+      "amount": 20,
       "flow": "outflow",
       "tags": [
         "subscription"
@@ -2113,7 +2128,7 @@
       "tier": "1. Core Household Living",
       "category": "Utilities, Telecom & Storage",
       "subcategory": "Utilities, Telecom & Storage",
-      "amount": 195.0,
+      "amount": 195,
       "flow": "outflow",
       "tags": [
         "utilities"
@@ -2171,11 +2186,12 @@
       "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
       "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 142.4,
       "flow": "outflow",
       "tags": [
+        "dining",
         "restaurant",
         "unmasked-processor"
       ],
@@ -2192,12 +2208,13 @@
       "merchant": "Blue Bottle Coffee Seattle",
       "unmasked_merchant": "Blue Bottle Coffee Seattle",
       "tier": "1. Core Household Living",
-      "category": "Coffee, Cafes & Bakeries",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Coffee, Cafes & Bakeries",
       "amount": 24.8,
       "flow": "outflow",
       "tags": [
-        "cafe-bakery"
+        "cafe-bakery",
+        "dining"
       ],
       "classification_source": "deterministic",
       "confidence": "high"
@@ -2212,11 +2229,12 @@
       "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
       "tier": "1. Core Household Living",
-      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "category": "Dining — Food Delivery",
       "subcategory": "Food Delivery (Grubhub & Uber Eats)",
       "amount": 62.35,
       "flow": "outflow",
       "tags": [
+        "dining",
         "food-delivery"
       ],
       "classification_source": "deterministic",
@@ -2232,8 +2250,8 @@
       "merchant": "UBER",
       "unmasked_merchant": "UBER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 28.4,
       "flow": "outflow",
       "tags": [
@@ -2253,8 +2271,8 @@
       "merchant": "SHELL OIL SEATTLE WA",
       "unmasked_merchant": "SHELL OIL SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
-      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "category": "Transportation — Auto Loans, Gas & Parking",
+      "subcategory": "Transportation — Auto Loans, Gas & Parking",
       "amount": 64.1,
       "flow": "outflow",
       "tags": [
@@ -2275,7 +2293,7 @@
       "tier": "1. Core Household Living",
       "category": "Retail, Amazon & Personal Care",
       "subcategory": "Retail, Amazon & Personal Care",
-      "amount": 257.0,
+      "amount": 257,
       "flow": "outflow",
       "tags": [
         "retail-amazon"
@@ -2295,7 +2313,7 @@
       "tier": "1. Core Household Living",
       "category": "Clothes, Shoes & Apparel",
       "subcategory": "Clothes, Shoes & Apparel",
-      "amount": 248.0,
+      "amount": 248,
       "flow": "outflow",
       "tags": [
         "clothes-apparel"
@@ -2355,7 +2373,7 @@
       "tier": "1. Core Household Living",
       "category": "Insurance (Home, Auto & Umbrella)",
       "subcategory": "Insurance (Home, Auto & Umbrella)",
-      "amount": 2480.0,
+      "amount": 2480,
       "flow": "outflow",
       "tags": [
         "insurance"
@@ -2375,7 +2393,7 @@
       "tier": "4. Taxes, Remittances & Wealth",
       "category": "Federal & County Taxes",
       "subcategory": "Federal & County Taxes",
-      "amount": 8450.0,
+      "amount": 8450,
       "flow": "outflow",
       "tags": [
         "taxes"
@@ -2393,9 +2411,9 @@
       "merchant": "HOTEL ON BOOKING.COM VANCOUVER BC",
       "unmasked_merchant": "HOTEL ON BOOKING.COM VANCOUVER BC",
       "tier": "1. Core Household Living",
-      "category": "Travel \u2014 Hotels, Resorts & Lodging",
-      "subcategory": "Travel \u2014 Hotels, Resorts & Lodging",
-      "amount": 685.0,
+      "category": "Travel — Hotels, Resorts & Lodging",
+      "subcategory": "Travel — Hotels, Resorts & Lodging",
+      "amount": 685,
       "flow": "outflow",
       "tags": [
         "hotel-lodging",
@@ -2415,13 +2433,14 @@
       "merchant": "VIJ'S RESTAURANT VANCOUVER BC",
       "unmasked_merchant": "VIJ'S RESTAURANT VANCOUVER BC",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 164.5,
       "flow": "outflow",
       "tags": [
-        "restaurant",
-        "foreign-currency"
+        "dining",
+        "foreign-currency",
+        "restaurant"
       ],
       "classification_source": "deterministic",
       "confidence": "high",
@@ -2459,8 +2478,8 @@
       "merchant": "UBER TRIP VANCOUVER",
       "unmasked_merchant": "UBER TRIP VANCOUVER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 34.8,
       "flow": "outflow",
       "tags": [
@@ -2481,9 +2500,9 @@
       "merchant": "ALASKA AIRLINES SEATTLE WA",
       "unmasked_merchant": "ALASKA AIRLINES SEATTLE WA",
       "tier": "1. Core Household Living",
-      "category": "Travel \u2014 Airfare & Airlines",
-      "subcategory": "Travel \u2014 Airfare & Airlines",
-      "amount": 842.0,
+      "category": "Travel — Airfare & Airlines",
+      "subcategory": "Travel — Airfare & Airlines",
+      "amount": 842,
       "flow": "outflow",
       "tags": [
         "airfare"
@@ -2502,9 +2521,9 @@
       "merchant": "AIRBNB * HM94KLP DENVER CO",
       "unmasked_merchant": "AIRBNB * HM94KLP DENVER CO",
       "tier": "1. Core Household Living",
-      "category": "Travel \u2014 Hotels, Resorts & Lodging",
-      "subcategory": "Travel \u2014 Hotels, Resorts & Lodging",
-      "amount": 910.0,
+      "category": "Travel — Hotels, Resorts & Lodging",
+      "subcategory": "Travel — Hotels, Resorts & Lodging",
+      "amount": 910,
       "flow": "outflow",
       "tags": [
         "hotel-lodging"
@@ -2522,8 +2541,8 @@
       "merchant": "UBER",
       "unmasked_merchant": "UBER",
       "tier": "1. Core Household Living",
-      "category": "Transportation \u2014 Uber, Rideshare & Transit",
-      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "category": "Transportation — Uber, Rideshare & Transit",
+      "subcategory": "Transportation — Uber, Rideshare & Transit",
       "amount": 52.4,
       "flow": "outflow",
       "tags": [
@@ -2563,11 +2582,12 @@
       "merchant": "TST* MOUNTAIN BREWERY DENVER CO",
       "unmasked_merchant": "MOUNTAIN BREWERY DENVER CO",
       "tier": "1. Core Household Living",
-      "category": "Restaurants & Dining",
+      "category": "Dining — Restaurants & Dining",
       "subcategory": "Restaurants & Dining",
       "amount": 146.9,
       "flow": "outflow",
       "tags": [
+        "dining",
         "restaurant",
         "unmasked-processor"
       ],
@@ -2584,9 +2604,9 @@
       "merchant": "PAYPAL *NORTHSTAR99 4029357733 CA",
       "unmasked_merchant": "NORTHSTAR99 4029357733 CA",
       "tier": "1. Core Household Living",
-      "category": "Uncategorized \u2014 Needs LLM Review",
-      "subcategory": "Uncategorized \u2014 Needs LLM Review",
-      "amount": 215.0,
+      "category": "Uncategorized — Needs LLM Review",
+      "subcategory": "Uncategorized — Needs LLM Review",
+      "amount": 215,
       "flow": "outflow",
       "tags": [
         "needs-llm-review",
@@ -2605,9 +2625,9 @@
       "merchant": "SQ *BLUE CEDAR WORKSHOP",
       "unmasked_merchant": "BLUE CEDAR WORKSHOP",
       "tier": "1. Core Household Living",
-      "category": "Uncategorized \u2014 Needs LLM Review",
-      "subcategory": "Uncategorized \u2014 Needs LLM Review",
-      "amount": 138.0,
+      "category": "Uncategorized — Needs LLM Review",
+      "subcategory": "Uncategorized — Needs LLM Review",
+      "amount": 138,
       "flow": "outflow",
       "tags": [
         "needs-llm-review",
@@ -2626,9 +2646,9 @@
       "merchant": "CHECK #4102 PAPER CHECK",
       "unmasked_merchant": "CHECK #4102 PAPER CHECK",
       "tier": "1. Core Household Living",
-      "category": "Uncategorized \u2014 Needs LLM Review",
-      "subcategory": "Uncategorized \u2014 Needs LLM Review",
-      "amount": 420.0,
+      "category": "Uncategorized — Needs LLM Review",
+      "subcategory": "Uncategorized — Needs LLM Review",
+      "amount": 420,
       "flow": "outflow",
       "tags": [
         "needs-llm-review"
@@ -2646,9 +2666,9 @@
       "merchant": "SP EVERGREEN ROASTERS",
       "unmasked_merchant": "EVERGREEN ROASTERS",
       "tier": "1. Core Household Living",
-      "category": "Uncategorized \u2014 Needs LLM Review",
-      "subcategory": "Uncategorized \u2014 Needs LLM Review",
-      "amount": 54.0,
+      "category": "Uncategorized — Needs LLM Review",
+      "subcategory": "Uncategorized — Needs LLM Review",
+      "amount": 54,
       "flow": "outflow",
       "tags": [
         "needs-llm-review",

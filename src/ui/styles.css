@@ -231,6 +231,19 @@ body {
   gap: 12px;
 }
 
+.reports-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 860px) {
+  .reports-layout {
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
 .card {
   background: var(--bg-2);
   border: 1px solid var(--bd-2);

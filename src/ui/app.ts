@@ -402,7 +402,7 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => el.classList.remove("show"), 3600);
 }
 
-const app = new App({ name: "Household Finance Workbench", version: "2.1.0" }, {});
+const app = new App({ name: "Household Finance Workbench", version: "2.2.0" }, {});
 
 async function askGemini(prompt: string) {
   if (!prompt.trim()) return;
@@ -623,13 +623,37 @@ function renderOverview(): string {
   const catSum = (pred: (name: string) => boolean) =>
     coreCats.filter((c) => pred(c.name)).reduce((acc, c) => ({ total: acc.total + c.total, count: acc.count + (c.count || 0) }), { total: 0, count: 0 });
 
-  const homeCats = [
+  const diningRest = catSum((n) => n === "Dining — Restaurants & Dining");
+  const diningDeliv = catSum((n) => n === "Dining — Food Delivery");
+  const diningAll = { total: diningRest.total + diningDeliv.total, count: diningRest.count + diningDeliv.count };
+
+  const homeCats: Array<{
+    icon: string;
+    label: string;
+    sub: string;
+    total: number;
+    count: number;
+    color: string;
+    action: string;
+    subItems?: Array<{ label: string; total: number; cat: string }>;
+  }> = [
     { icon: "🏠", label: "Mortgage & Housing", sub: "Mortgage, rent & HOAs", ...catSum((n) => n.startsWith("Housing")), color: "#3b82f6", action: `data-jump="spending"` },
     { icon: "👶", label: "Kids & Childcare", sub: "School, camps & activities", ...catSum((n) => n.startsWith("Childcare")), color: "#ec4899", action: `data-drill-prefix="Childcare"` },
     { icon: "✈️", label: ti?.rollup_mode ? "Travel (All-In)" : "Travel (Bookings)", sub: ti?.rollup_mode ? `${ti.trips_count} trips incl. in-trip food & rides` : "Flights, hotels, rentals & ins", ...catSum((n) => n.startsWith("Travel")), color: "#06b6d4", action: `data-jump="trips"` },
     { icon: "🚗", label: "Auto, Gas & Parking", sub: "Auto loans, fuel, tolls & service", ...catSum((n) => n === "Transportation — Auto Loans, Gas & Parking"), color: "#64748b", action: `data-drill="Transportation — Auto Loans, Gas & Parking"` },
     { icon: "📦", label: "Retail, Amazon & Home", sub: "Amazon, household & personal", ...catSum((n) => n.startsWith("Retail")), color: "#8b5cf6", action: `data-drill-prefix="Retail"` },
-    { icon: "🍽️", label: "Restaurants & Dining", sub: ti?.rollup_mode ? "At-home restaurants" : "All restaurants", ...catSum((n) => n === "Restaurants & Dining"), color: "#f97316", action: `data-drill="Restaurants & Dining"` },
+    {
+      icon: "🍽️",
+      label: "Dining",
+      sub: ti?.rollup_mode ? "At-home restaurants, cafes & delivery" : "Restaurants, cafes, bakeries & delivery",
+      ...diningAll,
+      color: "#f97316",
+      action: `data-drill-tag="dining"`,
+      subItems: [
+        { label: "1. Restaurants & Dining", total: diningRest.total, cat: "Dining — Restaurants & Dining" },
+        { label: "2. Food Delivery", total: diningDeliv.total, cat: "Dining — Food Delivery" },
+      ],
+    },
     { icon: "🛒", label: "Groceries & Markets", sub: "Supermarkets & grocery delivery", ...catSum((n) => n.startsWith("Groceries")), color: "#10b981", action: `data-drill="Groceries & Supermarkets"` },
     { icon: "⚡", label: "Utilities & Storage", sub: "Power, internet, phone & storage", ...catSum((n) => n.startsWith("Utilities")), color: "#eab308", action: `data-drill="Utilities, Telecom & Storage"` },
     { icon: "🛡️", label: "Insurance", sub: "Home, auto & umbrella policies", ...catSum((n) => n.startsWith("Insurance")), color: "#0ea5e9", action: `data-drill-prefix="Insurance"` },
@@ -637,10 +661,8 @@ function renderOverview(): string {
     { icon: "🔁", label: "Subscriptions & Fees", sub: "AI tools, streaming & card fees", ...catSum((n) => n.startsWith("Subscriptions")), color: "#6366f1", action: `data-jump="subscriptions"` },
     { icon: "💻", label: "Electronics & Tech", sub: "Hardware, computers & gear", ...catSum((n) => n.startsWith("Electronics")), color: "#14b8a6", action: `data-drill-prefix="Electronics"` },
     { icon: "🎁", label: "Gifts, Charity & Misc", sub: "Checks, gifts & miscellaneous", ...catSum((n) => n.startsWith("Gifts")), color: "#a855f7", action: `data-drill-prefix="Gifts"` },
-    { icon: "☕", label: "Coffee, Cafes & Bakeries", sub: "Coffee shops, cafes & bakeries", ...catSum((n) => n === "Coffee, Cafes & Bakeries"), color: "#d97706", action: `data-drill="Coffee, Cafes & Bakeries"` },
     { icon: "🩺", label: "Healthcare & Pharmacy", sub: "Medical, dental, pharmacy & fitness", ...catSum((n) => n.startsWith("Healthcare")), color: "#ef4444", action: `data-drill="Healthcare, Pharmacy & Wellness"` },
     { icon: "🎟️", label: "Entertainment & Rec", sub: "Movies, museums & outings", ...catSum((n) => n.startsWith("Entertainment")), color: "#22c55e", action: `data-drill="Entertainment & Recreation"` },
-    { icon: "🛵", label: "Food Delivery", sub: "Grubhub, Uber Eats & DoorDash", ...catSum((n) => n.startsWith("Food Delivery")), color: "#fb7185", action: `data-drill="Food Delivery (Grubhub & Uber Eats)"` },
     { icon: "🚕", label: "Transport (Uber/Lyft/Transit)", sub: ti?.rollup_mode ? "Local rideshare & transit" : "All Uber, Lyft, Ola & Metro", ...catSum((n) => n === "Transportation — Uber, Rideshare & Transit"), color: "#f59e0b", action: `data-drill="Transportation — Uber, Rideshare & Transit"` },
     { icon: "🤖", label: "Uncategorized (LLM Queue)", sub: "Click to classify with Gemini", ...catSum((n) => n.startsWith("Uncategorized")), color: "#ef4444", action: `data-drill-unmapped="1"` },
   ].filter((c) => Math.abs(c.total) > 0.01).sort((a, b) => b.total - a.total);
@@ -693,6 +715,9 @@ function renderOverview(): string {
               <span>${esc(c.sub)}</span>
               <span class="mono">${fmt(c.total / monthsCount, 0)}/mo • ${(c.total / coreBase * 100).toFixed(1)}%</span>
             </div>
+            ${c.subItems ? `<div style="margin-top:4px;padding-top:5px;border-top:1px dashed var(--bd-2);display:flex;flex-direction:column;gap:3px;">
+              ${c.subItems.map((si) => `<div data-drill="${esc(si.cat)}" style="display:flex;justify-content:space-between;font-size:11px;color:var(--tx-2);padding:2px 4px;border-radius:4px;background:var(--bg-2);"><span>${esc(si.label)}</span><span class="mono"><strong>${fmt(si.total, 0)}</strong></span></div>`).join("")}
+            </div>` : ""}
           </div>`).join("")}
       </div>
       ${(k.home_build_capital || k.taxes_remittances_wealth || k.business_llc || k.other_cards_unitemized) ? `
@@ -770,11 +795,65 @@ function renderSpending(): string {
       }).join("")}
     </div>` : ""}
     ${d.tiers.map((t) => {
-      const mx = Math.max(...t.categories.map((c) => Math.abs(c.total)), 1);
+      const diningSubs = t.categories.filter((c) => c.name.startsWith("Dining — "));
+      const otherCats = t.categories.filter((c) => !c.name.startsWith("Dining — "));
+      const diningParent = diningSubs.length
+        ? {
+            name: "🍽️ Dining (Restaurants, Cafes & Food Delivery)",
+            hsbc: diningSubs.reduce((a, c) => a + c.hsbc, 0),
+            amex: diningSubs.reduce((a, c) => a + c.amex, 0),
+            apple: diningSubs.reduce((a, c) => a + c.apple, 0),
+            hsbc_cc: diningSubs.reduce((a, c) => a + c.hsbc_cc, 0),
+            total: diningSubs.reduce((a, c) => a + c.total, 0),
+            count: diningSubs.reduce((a, c) => a + (c.count || 0), 0),
+            subs: [
+              ...diningSubs.filter((c) => c.name === "Dining — Restaurants & Dining"),
+              ...diningSubs.filter((c) => c.name === "Dining — Food Delivery"),
+              ...diningSubs.filter((c) => c.name !== "Dining — Restaurants & Dining" && c.name !== "Dining — Food Delivery"),
+            ],
+          }
+        : null;
+      const displayRows: Array<{ kind: "single"; cat: (typeof t.categories)[number] } | { kind: "dining"; parent: NonNullable<typeof diningParent> }> = [
+        ...otherCats.map((cat) => ({ kind: "single" as const, cat })),
+        ...(diningParent ? [{ kind: "dining" as const, parent: diningParent }] : []),
+      ].sort((a, b) => (b.kind === "dining" ? b.parent.total : b.cat.total) - (a.kind === "dining" ? a.parent.total : a.cat.total));
+      const mx = Math.max(...displayRows.map((r) => Math.abs(r.kind === "dining" ? r.parent.total : r.cat.total)), 1);
+
       return `<div class="card">
         <div class="card-title"><span>${esc(t.tier)}</span><span class="mono">${fmt(t.total, 2)}</span></div>
-        ${t.categories.map((c) => `
-          <div class="bar-row">
+        ${displayRows.map((row) => {
+          if (row.kind === "dining") {
+            const p = row.parent;
+            return `<div class="bar-row">
+              <div class="bar-head">
+                <span><strong>${esc(p.name)}</strong> ${p.count ? `<span style="color:var(--tx-3)">(${p.count} txns)</span>` : ""}</span>
+                <div style="display:flex;gap:5px;align-items:center;">
+                  <span class="mono"><strong>${fmt(p.total, 2)}</strong></span>
+                  <button class="btn btn-sm" data-drill-tag="dining">All Dining</button>
+                  <button class="btn btn-sm" data-ask="Query my Dining transactions (${fmt(p.total, 2)}) across Restaurants & Dining (incl. cafes/bakeries) and Food Delivery, and suggest optimization opportunities.">Ask</button>
+                </div>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(p.total) / mx * 100)}%;background:#f97316"></div></div>
+              <div class="kpi-sub">Bank: ${fmt(p.hsbc)} • AMEX: ${fmt(p.amex)} • Apple: ${fmt(p.apple)} • Other Cards: ${fmt(p.hsbc_cc)}</div>
+              <div style="margin-top:6px;padding-left:14px;border-left:2px solid var(--bd-1);display:flex;flex-direction:column;gap:6px;">
+                ${p.subs.map((sc, idx) => {
+                  const shortLabel = sc.name === "Dining — Restaurants & Dining" ? "1. Restaurants & Dining (incl. Cafes & Bakeries)" : sc.name === "Dining — Food Delivery" ? "2. Food Delivery" : sc.name;
+                  return `<div>
+                    <div class="bar-head">
+                      <span><strong>${esc(shortLabel)}</strong> ${sc.count ? `<span style="color:var(--tx-3)">(${sc.count} txns)</span>` : ""}</span>
+                      <div style="display:flex;gap:5px;align-items:center;">
+                        <span class="mono">${fmt(sc.total, 2)}</span>
+                        <button class="btn btn-sm" data-drill="${esc(sc.name)}">Txns</button>
+                      </div>
+                    </div>
+                    <div class="bar-track" style="height:5px;"><div class="bar-fill" style="width:${Math.min(100, Math.abs(sc.total) / Math.max(1, p.total) * 100)}%;background:${idx === 0 ? "#fb923c" : "#fb7185"}"></div></div>
+                  </div>`;
+                }).join("")}
+              </div>
+            </div>`;
+          }
+          const c = row.cat;
+          return `<div class="bar-row">
             <div class="bar-head">
               <span><strong>${esc(c.name)}</strong> ${c.count ? `<span style="color:var(--tx-3)">(${c.count} txns)</span>` : ""}</span>
               <div style="display:flex;gap:5px;align-items:center;">
@@ -785,7 +864,8 @@ function renderSpending(): string {
             </div>
             <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(c.total) / mx * 100)}%;background:${c.total < 0 ? "var(--c-success)" : "var(--chart-1)"}"></div></div>
             <div class="kpi-sub">Bank: ${fmt(c.hsbc)} • AMEX: ${fmt(c.amex)} • Apple: ${fmt(c.apple)} • Other Cards: ${fmt(c.hsbc_cc)}</div>
-          </div>`).join("")}
+          </div>`;
+        }).join("")}
       </div>`;
     }).join("")}
   `;
@@ -1238,13 +1318,13 @@ function renderReports(): string {
       <div class="chips">${templates.map(([lbl, prm]) => `<button class="btn btn-sm" data-ask="${esc(prm)}">✨ ${esc(lbl)}</button>`).join("")}</div>
     </div>
 
-    <div class="grid-2" style="grid-template-columns: minmax(260px, 1fr) minmax(380px, 2.3fr);">
+    <div class="reports-layout">
       <div class="card">
         <div class="card-title">
           <span>Reports (${reports.length})</span>
           <input id="rpt-search" class="input" style="width:140px;" placeholder="Filter reports..." value="${esc(state.reportSearch)}" />
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:640px;overflow-y:auto;">
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
           ${reports.map((r) => `
             <div class="sim-row" style="flex-direction:column;align-items:flex-start;gap:4px;${active?.id === r.id ? "border-color:var(--accent);background:var(--accent-soft);" : ""}" data-select-rpt="${esc(r.id)}">
               <div style="display:flex;width:100%;justify-content:space-between;gap:6px;align-items:flex-start;">
@@ -1274,7 +1354,7 @@ function renderReports(): string {
               <button class="btn btn-sm btn-primary" data-ask="Based on the report '${active.title}'${active.file_path ? ` (${active.file_path})` : ""}, help me execute the highest-impact action item first.">Discuss with Gemini</button>
             </div>
           </div>
-          <div class="report-body" style="padding-top:10px;border-top:1px solid var(--bd-2);max-height:640px;overflow-y:auto;">${renderSimpleMarkdown(active.markdown)}</div>
+          <div class="report-body" style="padding-top:10px;border-top:1px solid var(--bd-2);max-height:720px;overflow-y:auto;">${renderSimpleMarkdown(active.markdown)}</div>
         ` : `<div class="empty-state">Select a report to view or drop a <code>.md</code> report into your Analyses folder.</div>`}
       </div>
     </div>
@@ -1624,7 +1704,15 @@ function bindMainEvents() {
   if (!main || !state.data) return;
 
   main.querySelectorAll<HTMLElement>("[data-ask]").forEach((el) => el.addEventListener("click", () => askGemini(el.dataset.ask!)));
-  main.querySelectorAll<HTMLElement>("[data-drill]").forEach((el) => el.addEventListener("click", () => drillToCategory(el.dataset.drill!)));
+  main.querySelectorAll<HTMLElement>("[data-drill]").forEach((el) => el.addEventListener("click", (e) => { e.stopPropagation(); drillToCategory(el.dataset.drill!); }));
+  main.querySelectorAll<HTMLElement>("[data-drill-tag]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.tab = "transactions";
+      state.txFilters = { ...state.txFilters, search: "", tier: "ALL", category: "ALL", flow: "spend", trip: "ALL", tag: el.dataset.drillTag!, classification_status: "ALL", offset: 0, sort: "amount_desc" };
+      renderAll();
+      runTxnQuery();
+    });
+  });
   main.querySelectorAll<HTMLElement>("[data-drill-prefix]").forEach((el) => {
     el.addEventListener("click", () => {
       const pref = el.dataset.drillPrefix!;
@@ -1833,7 +1921,7 @@ function bindMainEvents() {
   main.querySelectorAll<HTMLElement>("[data-prefill-unmapped]").forEach((el) => {
     el.addEventListener("click", () => {
       const u = state.data!.unmapped_merchants.find((m) => m.raw_merchant === el.dataset.prefillUnmapped);
-      if (u) { state.editingRule = { pattern: u.raw_merchant, match_mode: "substring", canonical_name: u.unmasked_merchant, tier: "1. Core Household Living", category: "Restaurants & Dining", is_subscription: false, notes: "" }; renderMain(); }
+      if (u) { state.editingRule = { pattern: u.raw_merchant, match_mode: "substring", canonical_name: u.unmasked_merchant, tier: "1. Core Household Living", category: "Dining — Restaurants & Dining", is_subscription: false, notes: "" }; renderMain(); }
     });
   });
 

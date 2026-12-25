@@ -21729,17 +21729,17 @@ var PATTERNS = [
     rx: /\b(SHELL OIL|EXXON|MOBIL|SUNOCO|CHEVRON|BP#|SHEETZ|WAWA|COSTCO GAS|CIRCLE K|SPEEDWAY|MARATHON PETRO|VALERO|7-ELEVEN FUEL|TESLA SUPERCHARGER|ELECTRIFY AMERICA|CHARGEPOINT|EZPASS|E-ZPASS|FASTRAK|SUNPASS|PARKMOBILE|SPOTHERO|PARKWHIZ|PARKPLATZ|CONTIPARK|AUTO LOAN|TOYOTA FINANCIAL|HONDA FINANCE|LEXUS FINANCIAL|JIFFY LUBE|DISCOUNT TIRE|CAR WASH)\b/i,
     amexCats: ["Transportation-Fuel", "Transportation-Parking Charges", "Transportation-Tolls & Fees"]
   },
-  // Tier 1: Food Delivery
+  // Tier 1: Dining — Food Delivery
   {
     tier: "1. Core Household Living",
-    category: "Food Delivery (Grubhub & Uber Eats)",
+    category: "Dining \u2014 Food Delivery",
     tag: "food-delivery",
     rx: /\b(GRUBHUB|UBER\s*EATS|UBEREATS|DOORDASH|POSTMATES|CAVIAR|SEAMLESS|DELIVEROO|SWIGGY|ZOMATO|KULUD HOME DELIVERY)\b/i
   },
-  // Tier 1: Coffee, Cafes & Bakeries
+  // Tier 1: Dining — Restaurants & Dining (merged with Cafes, Coffee & Bakeries)
   {
     tier: "1. Core Household Living",
-    category: "Coffee, Cafes & Bakeries",
+    category: "Dining \u2014 Restaurants & Dining",
     tag: "cafe-bakery",
     rx: /\b(STARBUCKS|DUNKIN|PEET'S COFFEE|BLUE BOTTLE|PHILZ COFFEE|TATTE BAKERY|PARIS BAGUETTE|CAFE|CAFFE|COFFEE|BAKERY|BAECKEREI|BAGEL|GELATO|ICE CREAM|DONUT|DOUGHNUT|BOBA|TEA HOUSE|PATISSERIE|CREPE|CUPCAKE|DESSERT|PANERA BREAD|COSTA COFFEE|TIM HORTONS|PRET A MANGER|BRIDGEHEAD|KETTLEMAN)\b/i,
     amexCats: ["Restaurant-Bar & Caf\xE9"]
@@ -21753,10 +21753,10 @@ var PATTERNS = [
     amexCats: ["Merchandise & Supplies-Groceries"],
     appleCats: ["Grocery"]
   },
-  // Tier 1: Restaurants & Dining
+  // Tier 1: Dining — Restaurants & Dining
   {
     tier: "1. Core Household Living",
-    category: "Restaurants & Dining",
+    category: "Dining \u2014 Restaurants & Dining",
     tag: "restaurant",
     rx: /\b(RESTAURANT|BISTRO|GRILL|GRILLE|TAVERNA|TAVERN|STEAKHOUSE|SUSHI|RAMEN|THAI|INDIAN|CURRY|TANDOORI|KABOB|KEBAB|PIZZA|PIZZERIA|BURGER|TACO|TAQUERIA|CANTINA|CHIPOTLE|CAVA|SWEETGREEN|SHAKE SHACK|FIVE GUYS|CHICK-FIL-A|PANDA EXPRESS|NANDO'S|CHEESECAKE FACTORY|CRACKER BARREL|OLIVE GARDEN|FIRST WATCH|DINER|KITCHEN|BAR & GRILL|BREWERY|PUB|EATERY|NOODLE|PHO |BBQ|BARBEQUE|DELI|SANDWICH|SUBWAY|WENDY'S|MCDONALD'S)\b/i,
     amexCats: ["Restaurant-Restaurant"],
@@ -21857,6 +21857,7 @@ function classifyDeterministic(input) {
   for (const p of PATTERNS) {
     if (p.rx.test(hay)) {
       tags.add(p.tag);
+      if (p.category.startsWith("Dining")) tags.add("dining");
       return {
         unmasked_merchant: clean,
         was_unmasked: wasUnmasked,
@@ -21873,6 +21874,7 @@ function classifyDeterministic(input) {
   for (const p of PATTERNS) {
     if (amx && p.amexCats?.includes(amx) || apl && p.appleCats?.includes(apl)) {
       tags.add(p.tag);
+      if (p.category.startsWith("Dining")) tags.add("dining");
       return {
         unmasked_merchant: clean,
         was_unmasked: wasUnmasked,
@@ -22523,6 +22525,19 @@ function addDays(isoDate, delta) {
   dt.setUTCDate(dt.getUTCDate() + delta);
   return dt.toISOString().slice(0, 10);
 }
+function normalizeCategoryName(cat) {
+  const c = (cat || "").trim();
+  if (c === "Restaurants & Dining" || c === "Coffee, Cafes & Bakeries" || c === "Dining \u2014 Restaurants, Cafes & Bakeries" || c === "Restaurant and Dining") {
+    return "Dining \u2014 Restaurants & Dining";
+  }
+  if (c === "Food Delivery (Grubhub & Uber Eats)" || c === "Food Delivery") {
+    return "Dining \u2014 Food Delivery";
+  }
+  return c;
+}
+function isDiningCategory(cat) {
+  return cat.startsWith("Dining") || cat === "Restaurants & Dining" || cat === "Coffee, Cafes & Bakeries" || cat.includes("Food Delivery");
+}
 function validateRulePattern(pattern, matchMode) {
   const trimmed = pattern.trim();
   if (!trimmed) return "Pattern cannot be empty.";
@@ -22784,12 +22799,13 @@ function buildLiveModel() {
     const unmasked = t.unmasked_merchant || unmaskVendor(t.merchant).clean;
     let canonical = unmasked;
     let tier = t.tier;
-    let category = t.category;
+    let category = normalizeCategoryName(t.category);
     let classification_source = t.classification_source || "deterministic";
     let confidence = t.confidence || "high";
     let mapped_by_rule;
     let overridden = false;
     const tags = new Set(t.tags ?? []);
+    if (category.startsWith("Dining")) tags.add("dining");
     if (category === "Uncategorized \u2014 Needs LLM Review" || !category) {
       const det = classifyDeterministic({
         raw_merchant: t.merchant,
@@ -22810,7 +22826,8 @@ function buildLiveModel() {
         canonical = r.canonical_name || canonical;
         if (r.tier) tier = r.tier;
         if (r.category) {
-          category = r.category;
+          category = normalizeCategoryName(r.category);
+          if (category.startsWith("Dining")) tags.add("dining");
           classification_source = "rule";
           confidence = "high";
           tags.delete("needs-llm-review");
@@ -22824,7 +22841,8 @@ function buildLiveModel() {
       if (txOv.canonical_merchant) canonical = txOv.canonical_merchant;
       if (txOv.tier) tier = txOv.tier;
       if (txOv.category) {
-        category = txOv.category;
+        category = normalizeCategoryName(txOv.category);
+        if (category.startsWith("Dining")) tags.add("dining");
         classification_source = txOv.source || "manual";
         confidence = "high";
         tags.delete("needs-llm-review");
@@ -23029,7 +23047,7 @@ function buildLiveModel() {
       }
     } else if (t.trip_id && t.base_tier.startsWith("1.")) {
       inTripReclassifiedCount += 1;
-      if (t.base_category === "Restaurants & Dining" || t.base_category === "Coffee, Cafes & Bakeries" || t.base_category.includes("Delivery")) inTripDiningTotal += t.amount;
+      if (isDiningCategory(t.base_category)) inTripDiningTotal += t.amount;
       else if (t.base_category.includes("Groceries")) inTripGroceriesTotal += t.amount;
       else if (t.base_category.includes("Uber") || t.base_category.includes("Rideshare")) inTripUberTotal += t.amount;
       else inTripOtherLocalTotal += t.amount;
@@ -23044,7 +23062,7 @@ function buildLiveModel() {
       else if (t.base_category === "Travel \u2014 Hotels, Resorts & Lodging") lodging += t.amount;
       else if (t.base_category.startsWith("Travel")) rental_rail_ins += t.amount;
       else if (t.base_category.includes("Uber") || t.base_category.includes("Rideshare")) uber_transit += t.amount;
-      else if (t.base_category === "Restaurants & Dining" || t.base_category === "Coffee, Cafes & Bakeries" || t.base_category.includes("Delivery")) dining += t.amount;
+      else if (isDiningCategory(t.base_category)) dining += t.amount;
       else if (t.base_category.includes("Groceries")) groceries += t.amount;
       else local_other += t.amount;
     }
@@ -23080,6 +23098,7 @@ function buildLiveModel() {
     trips: tripsSummary
   };
   kpis.travel_total = ov.travel_rollup_mode ? travelIntel.combined_travel_total : travelIntel.direct_travel_total;
+  kpis.dining_total = r2(spendTxns.filter((t) => isDiningCategory(t.category)).reduce((a, t) => a + t.amount, 0));
   const baseSubs = (raw.subscriptions || []).map((s, idx) => {
     const id = `SUB-${String(idx + 1).padStart(2, "0")}`;
     const gen = GENERIC_CANCEL_META.find((m) => m.pattern.test(s.name));
@@ -23322,7 +23341,7 @@ function makeDashboardPayload(args = {}) {
 }
 var server = new McpServer({
   name: "household-finance",
-  version: "2.1.0"
+  version: "2.2.0"
 });
 server.registerResource(
   "Household Finance Workbench UI",
