@@ -129,6 +129,24 @@ interface SubItem {
   notes?: string;
 }
 
+interface CategorySublevel {
+  id: string;
+  name: string;
+  full_name: string;
+  tags: string[];
+  aliases?: string[];
+}
+
+interface CategoryGroup {
+  id: string;
+  name: string;
+  tier: string;
+  icon: string;
+  color: string;
+  tags: string[];
+  sublevels: CategorySublevel[];
+}
+
 interface MerchantRule {
   id: string;
   pattern: string;
@@ -136,6 +154,7 @@ interface MerchantRule {
   canonical_name: string;
   tier: string;
   category: string;
+  tags?: string[];
   is_subscription?: boolean;
   notes?: string;
   updated_at: string;
@@ -192,6 +211,7 @@ interface DiscoveredReportDir {
 interface WorkspaceConfig {
   statements_dir: string;
   analyses_dir: string;
+  config_dir?: string;
   active_report_name?: string;
   statements_year?: string;
   custom_dataset_path?: string;
@@ -223,6 +243,7 @@ interface DashboardPayload {
     itemized_coverage_pct: number;
     report_path?: string;
     analyses_dir?: string;
+    config_dir?: string;
     active_report_name?: string;
     effective_statements_dir?: string;
     effective_statements_year?: string;
@@ -231,11 +252,13 @@ interface DashboardPayload {
     file_reports_count?: number;
     overrides_count?: number;
     rules_count?: number;
+    categories_count?: number;
     is_demo?: boolean;
     github_repo_url?: string;
     github_issues_url?: string;
   };
   workspace: WorkspaceConfig;
+  categories_config?: CategoryGroup[];
   classification_stats: ClassificationStats;
   unmapped_merchants: UnmappedMerchant[];
   kpis: Record<string, number>;
@@ -266,7 +289,9 @@ const state = {
   recatModalTxn: null as Txn | null,
   merchantSearch: "",
   merchantListMode: "unmapped" as "unmapped" | "all",
+  merchantSubTab: "rules" as "rules" | "categories",
   editingRule: null as Partial<MerchantRule> | null,
+  editingCategory: null as Partial<CategoryGroup> | null,
   editingTrip: null as Partial<TripSummary> | null,
   showTripForm: false,
   selectedReportId: "" as string,
@@ -472,7 +497,7 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => el.classList.remove("show"), 3600);
 }
 
-const app = new App({ name: "Household Finance Workbench", version: "2.4.0" }, {});
+const app = new App({ name: "Household Finance Workbench", version: "2.5.0" }, {});
 
 async function askGemini(prompt: string) {
   if (!prompt.trim()) return;
@@ -691,13 +716,11 @@ function renderOverview(): string {
   const plannedSave = d.subscriptions.filter((s) => ["cut", "cancel_soon", "cancel_planned", "cancel_drafted"].includes(s.status)).reduce((a, s) => a + (s.savings || s.run_rate_2027), 0);
   const detPct = cs.total_spend_txns > 0 ? Math.round(((cs.rule_count + cs.deterministic_count + cs.manual_llm_count) / cs.total_spend_txns) * 100) : 100;
 
+  // Data-driven Homepage Category Grid powered directly by Config/categories.json!
   const coreCats = d.tiers.find((t) => t.tier.startsWith("1."))?.categories || [];
-  const catSum = (pred: (name: string) => boolean) =>
-    coreCats.filter((c) => pred(c.name)).reduce((acc, c) => ({ total: acc.total + c.total, count: acc.count + (c.count || 0) }), { total: 0, count: 0 });
-
-  const diningRest = catSum((n) => n === "Dining — Restaurants & Dining");
-  const diningDeliv = catSum((n) => n === "Dining — Food Delivery");
-  const diningAll = { total: diningRest.total + diningDeliv.total, count: diningRest.count + diningDeliv.count };
+  const catByName = new Map(coreCats.map((c) => [c.name.toLowerCase(), c]));
+  const cfgCoreGroups = (d.categories_config || []).filter((g) => g.tier.startsWith("1."));
+  const matchedCoreCatNames = new Set<string>();
 
   const homeCats: Array<{
     icon: string;
@@ -708,36 +731,65 @@ function renderOverview(): string {
     color: string;
     action: string;
     subItems?: Array<{ label: string; total: number; cat: string }>;
-  }> = [
-    { icon: "🏠", label: "Mortgage & Housing", sub: "Mortgage, rent & HOAs", ...catSum((n) => n.startsWith("Housing")), color: "#3b82f6", action: `data-jump="spending"` },
-    { icon: "👶", label: "Kids & Childcare", sub: "School, camps & activities", ...catSum((n) => n.startsWith("Childcare")), color: "#ec4899", action: `data-drill-prefix="Childcare"` },
-    { icon: "✈️", label: ti?.rollup_mode ? "Travel (All-In)" : "Travel (Bookings)", sub: ti?.rollup_mode ? `${ti.trips_count} trips incl. in-trip food & rides` : "Flights, hotels, rentals & ins", ...catSum((n) => n.startsWith("Travel")), color: "#06b6d4", action: `data-jump="trips"` },
-    { icon: "🚗", label: "Auto, Gas & Parking", sub: "Auto loans, fuel, tolls & service", ...catSum((n) => n === "Transportation — Auto Loans, Gas & Parking"), color: "#64748b", action: `data-drill="Transportation — Auto Loans, Gas & Parking"` },
-    { icon: "📦", label: "Retail, Amazon & Home", sub: "Amazon, household & personal", ...catSum((n) => n.startsWith("Retail")), color: "#8b5cf6", action: `data-drill-prefix="Retail"` },
-    {
-      icon: "🍽️",
-      label: "Dining",
-      sub: ti?.rollup_mode ? "At-home restaurants, cafes & delivery" : "Restaurants, cafes, bakeries & delivery",
-      ...diningAll,
-      color: "#f97316",
-      action: `data-drill-tag="dining"`,
-      subItems: [
-        { label: "1. Restaurants & Dining", total: diningRest.total, cat: "Dining — Restaurants & Dining" },
-        { label: "2. Food Delivery", total: diningDeliv.total, cat: "Dining — Food Delivery" },
-      ],
-    },
-    { icon: "🛒", label: "Groceries & Markets", sub: "Supermarkets & grocery delivery", ...catSum((n) => n.startsWith("Groceries")), color: "#10b981", action: `data-drill="Groceries & Supermarkets"` },
-    { icon: "⚡", label: "Utilities & Storage", sub: "Power, internet, phone & storage", ...catSum((n) => n.startsWith("Utilities")), color: "#eab308", action: `data-drill="Utilities, Telecom & Storage"` },
-    { icon: "🛡️", label: "Insurance", sub: "Home, auto & umbrella policies", ...catSum((n) => n.startsWith("Insurance")), color: "#0ea5e9", action: `data-drill-prefix="Insurance"` },
-    { icon: "👕", label: "Clothes & Apparel", sub: "Clothing, shoes & outdoor gear", ...catSum((n) => n === "Clothes, Shoes & Apparel"), color: "#d946ef", action: `data-drill="Clothes, Shoes & Apparel"` },
-    { icon: "🔁", label: "Subscriptions & Fees", sub: "AI tools, streaming & card fees", ...catSum((n) => n.startsWith("Subscriptions")), color: "#6366f1", action: `data-jump="subscriptions"` },
-    { icon: "💻", label: "Electronics & Tech", sub: "Hardware, computers & gear", ...catSum((n) => n.startsWith("Electronics")), color: "#14b8a6", action: `data-drill-prefix="Electronics"` },
-    { icon: "🎁", label: "Gifts, Charity & Misc", sub: "Checks, gifts & miscellaneous", ...catSum((n) => n.startsWith("Gifts")), color: "#a855f7", action: `data-drill-prefix="Gifts"` },
-    { icon: "🩺", label: "Healthcare & Pharmacy", sub: "Medical, dental, pharmacy & fitness", ...catSum((n) => n.startsWith("Healthcare")), color: "#ef4444", action: `data-drill="Healthcare, Pharmacy & Wellness"` },
-    { icon: "🎟️", label: "Entertainment & Rec", sub: "Movies, museums & outings", ...catSum((n) => n.startsWith("Entertainment")), color: "#22c55e", action: `data-drill="Entertainment & Recreation"` },
-    { icon: "🚕", label: "Transport (Uber/Lyft/Transit)", sub: ti?.rollup_mode ? "Local rideshare & transit" : "All Uber, Lyft, Ola & Metro", ...catSum((n) => n === "Transportation — Uber, Rideshare & Transit"), color: "#f59e0b", action: `data-drill="Transportation — Uber, Rideshare & Transit"` },
-    { icon: "🤖", label: "Uncategorized (LLM Queue)", sub: "Click to classify with Gemini", ...catSum((n) => n.startsWith("Uncategorized")), color: "#ef4444", action: `data-drill-unmapped="1"` },
-  ].filter((c) => Math.abs(c.total) > 0.01).sort((a, b) => b.total - a.total);
+  }> = [];
+
+  for (const g of cfgCoreGroups) {
+    const subRows: Array<{ label: string; total: number; cat: string; count: number }> = [];
+    if (g.sublevels.length === 0) {
+      const hit = catByName.get(g.name.toLowerCase());
+      if (hit) {
+        matchedCoreCatNames.add(hit.name);
+        subRows.push({ label: g.name, total: hit.total, cat: hit.name, count: hit.count || 0 });
+      }
+    } else {
+      for (let idx = 0; idx < g.sublevels.length; idx++) {
+        const s = g.sublevels[idx];
+        const hit = catByName.get(s.full_name.toLowerCase()) || catByName.get(s.name.toLowerCase());
+        if (hit) {
+          matchedCoreCatNames.add(hit.name);
+          subRows.push({ label: `${idx + 1}. ${s.name}`, total: hit.total, cat: hit.name, count: hit.count || 0 });
+        }
+      }
+    }
+    const groupTotal = subRows.reduce((a, r) => a + r.total, 0);
+    const groupCount = subRows.reduce((a, r) => a + r.count, 0);
+    if (Math.abs(groupTotal) <= 0.01) continue;
+    const primaryAction =
+      g.id === "travel"
+        ? `data-jump="trips"`
+        : g.id === "subscriptions"
+          ? `data-jump="subscriptions"`
+          : subRows.length === 1
+            ? `data-drill="${esc(subRows[0].cat)}"`
+            : g.tags[0]
+              ? `data-drill-tag="${esc(g.tags[0])}"`
+              : `data-jump="spending"`;
+    homeCats.push({
+      icon: g.icon || "🏷️",
+      label: g.name,
+      sub: g.tags.length ? g.tags.slice(0, 2).map((tg) => `#${tg}`).join(" ") : `${groupCount} txns`,
+      total: groupTotal,
+      count: groupCount,
+      color: g.color || "#3b82f6",
+      action: primaryAction,
+      ...(subRows.length >= 2 ? { subItems: subRows.map((r) => ({ label: r.label, total: r.total, cat: r.cat })) } : {}),
+    });
+  }
+
+  // Include any remaining core categories not yet listed in Config/categories.json
+  for (const c of coreCats) {
+    if (matchedCoreCatNames.has(c.name) || Math.abs(c.total) <= 0.01) continue;
+    homeCats.push({
+      icon: c.name.startsWith("Uncategorized") ? "🤖" : "🏷️",
+      label: c.name,
+      sub: c.name.startsWith("Uncategorized") ? "Click to classify with Gemini" : `${c.count || 0} txns`,
+      total: c.total,
+      count: c.count || 0,
+      color: c.name.startsWith("Uncategorized") ? "#ef4444" : "#64748b",
+      action: c.name.startsWith("Uncategorized") ? `data-drill-unmapped="1"` : `data-drill="${esc(c.name)}"`,
+    });
+  }
+  homeCats.sort((a, b) => b.total - a.total);
 
   const maxHomeCat = Math.max(...homeCats.map((c) => c.total), 1);
   const coreBase = Math.max(k.core_living, 1);
@@ -1010,6 +1062,7 @@ function renderSpending(): string {
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-sm ${state.spendingViewMode === "categories" ? "btn-primary" : ""}" data-spending-view="categories">📊 By Category &amp; Tier</button>
           <button class="btn btn-sm ${state.spendingViewMode === "vendors" ? "btn-primary" : ""}" data-spending-view="vendors">🏪 By Vendor (Frequency &amp; Cost)</button>
+          <button class="btn btn-sm" id="btn-customize-cats">🗂️ Customize Categories</button>
         </div>
       </div>
     </div>
@@ -1042,60 +1095,80 @@ function renderSpending(): string {
       }).join("")}
     </div>` : ""}
     ${d.tiers.map((t) => {
-      const diningSubs = t.categories.filter((c) => c.name.startsWith("Dining — "));
-      const otherCats = t.categories.filter((c) => !c.name.startsWith("Dining — "));
-      const diningParent = diningSubs.length
-        ? {
-            name: "🍽️ Dining (Restaurants, Cafes & Food Delivery)",
-            hsbc: diningSubs.reduce((a, c) => a + c.hsbc, 0),
-            amex: diningSubs.reduce((a, c) => a + c.amex, 0),
-            apple: diningSubs.reduce((a, c) => a + c.apple, 0),
-            hsbc_cc: diningSubs.reduce((a, c) => a + c.hsbc_cc, 0),
-            total: diningSubs.reduce((a, c) => a + c.total, 0),
-            count: diningSubs.reduce((a, c) => a + (c.count || 0), 0),
-            subs: [
-              ...diningSubs.filter((c) => c.name === "Dining — Restaurants & Dining"),
-              ...diningSubs.filter((c) => c.name === "Dining — Food Delivery"),
-              ...diningSubs.filter((c) => c.name !== "Dining — Restaurants & Dining" && c.name !== "Dining — Food Delivery"),
-            ],
+      // Data-driven parent/sublevel grouping powered by Config/categories.json!
+      const tierGroups = (d.categories_config || []).filter((g) => g.sublevels.length >= 2);
+      const consumed = new Set<string>();
+      const groupedParents: Array<{
+        group: CategoryGroup;
+        hsbc: number;
+        amex: number;
+        apple: number;
+        hsbc_cc: number;
+        total: number;
+        count: number;
+        subs: Array<{ sub: CategorySublevel; cat: (typeof t.categories)[number] }>;
+      }> = [];
+
+      for (const g of tierGroups) {
+        const matchedSubs: Array<{ sub: CategorySublevel; cat: (typeof t.categories)[number] }> = [];
+        for (const s of g.sublevels) {
+          const hit = t.categories.find(
+            (c) => !consumed.has(c.name) && (c.name.toLowerCase() === s.full_name.toLowerCase() || c.name.toLowerCase() === s.name.toLowerCase())
+          );
+          if (hit) {
+            consumed.add(hit.name);
+            matchedSubs.push({ sub: s, cat: hit });
           }
-        : null;
-      const displayRows: Array<{ kind: "single"; cat: (typeof t.categories)[number] } | { kind: "dining"; parent: NonNullable<typeof diningParent> }> = [
+        }
+        if (matchedSubs.length >= 1) {
+          groupedParents.push({
+            group: g,
+            hsbc: matchedSubs.reduce((a, x) => a + x.cat.hsbc, 0),
+            amex: matchedSubs.reduce((a, x) => a + x.cat.amex, 0),
+            apple: matchedSubs.reduce((a, x) => a + x.cat.apple, 0),
+            hsbc_cc: matchedSubs.reduce((a, x) => a + x.cat.hsbc_cc, 0),
+            total: matchedSubs.reduce((a, x) => a + x.cat.total, 0),
+            count: matchedSubs.reduce((a, x) => a + (x.cat.count || 0), 0),
+            subs: matchedSubs,
+          });
+        }
+      }
+
+      const otherCats = t.categories.filter((c) => !consumed.has(c.name));
+      const displayRows: Array<{ kind: "single"; cat: (typeof t.categories)[number] } | { kind: "group"; parent: (typeof groupedParents)[number] }> = [
         ...otherCats.map((cat) => ({ kind: "single" as const, cat })),
-        ...(diningParent ? [{ kind: "dining" as const, parent: diningParent }] : []),
-      ].sort((a, b) => (b.kind === "dining" ? b.parent.total : b.cat.total) - (a.kind === "dining" ? a.parent.total : a.cat.total));
-      const mx = Math.max(...displayRows.map((r) => Math.abs(r.kind === "dining" ? r.parent.total : r.cat.total)), 1);
+        ...groupedParents.map((parent) => ({ kind: "group" as const, parent })),
+      ].sort((a, b) => (b.kind === "group" ? b.parent.total : b.cat.total) - (a.kind === "group" ? a.parent.total : a.cat.total));
+      const mx = Math.max(...displayRows.map((r) => Math.abs(r.kind === "group" ? r.parent.total : r.cat.total)), 1);
 
       return `<div class="card">
         <div class="card-title"><span>${esc(t.tier)}</span><span class="mono">${fmt(t.total, 2)}</span></div>
         ${displayRows.map((row) => {
-          if (row.kind === "dining") {
+          if (row.kind === "group") {
             const p = row.parent;
+            const g = p.group;
             return `<div class="bar-row">
               <div class="bar-head">
-                <span><strong>${esc(p.name)}</strong> ${p.count ? `<span style="color:var(--tx-3)">(${p.count} txns)</span>` : ""}</span>
+                <span><strong>${g.icon} ${esc(g.name)}</strong> ${p.count ? `<span style="color:var(--tx-3)">(${p.count} txns)</span>` : ""} ${g.tags.slice(0, 2).map((tg) => `<span class="badge badge-muted">#${esc(tg)}</span>`).join(" ")}</span>
                 <div style="display:flex;gap:5px;align-items:center;">
                   <span class="mono"><strong>${fmt(p.total, 2)}</strong></span>
-                  <button class="btn btn-sm" data-drill-tag="dining">All Dining</button>
-                  <button class="btn btn-sm" data-ask="Query my Dining transactions (${fmt(p.total, 2)}) across Restaurants & Dining (incl. cafes/bakeries) and Food Delivery, and suggest optimization opportunities.">Ask</button>
+                  ${g.tags[0] ? `<button class="btn btn-sm" data-drill-tag="${esc(g.tags[0])}">All ${esc(g.name)}</button>` : ""}
+                  <button class="btn btn-sm" data-ask="Query my ${g.name} transactions (${fmt(p.total, 2)}) across its sublevels (${p.subs.map((x) => x.sub.name).join(", ")}), and suggest optimization opportunities.">Ask</button>
                 </div>
               </div>
-              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(p.total) / mx * 100)}%;background:#f97316"></div></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(p.total) / mx * 100)}%;background:${g.color || "var(--chart-1)"}"></div></div>
               <div class="kpi-sub">Bank: ${fmt(p.hsbc)} • AMEX: ${fmt(p.amex)} • Apple: ${fmt(p.apple)} • Other Cards: ${fmt(p.hsbc_cc)}</div>
               <div style="margin-top:6px;padding-left:14px;border-left:2px solid var(--bd-1);display:flex;flex-direction:column;gap:6px;">
-                ${p.subs.map((sc, idx) => {
-                  const shortLabel = sc.name === "Dining — Restaurants & Dining" ? "1. Restaurants & Dining (incl. Cafes & Bakeries)" : sc.name === "Dining — Food Delivery" ? "2. Food Delivery" : sc.name;
-                  return `<div>
+                ${p.subs.map((item, idx) => `<div>
                     <div class="bar-head">
-                      <span><strong>${esc(shortLabel)}</strong> ${sc.count ? `<span style="color:var(--tx-3)">(${sc.count} txns)</span>` : ""}</span>
+                      <span><strong>${idx + 1}. ${esc(item.sub.name)}</strong> ${item.cat.count ? `<span style="color:var(--tx-3)">(${item.cat.count} txns)</span>` : ""} ${item.sub.tags.slice(0, 2).map((tg) => `<span class="badge badge-muted">#${esc(tg)}</span>`).join(" ")}</span>
                       <div style="display:flex;gap:5px;align-items:center;">
-                        <span class="mono">${fmt(sc.total, 2)}</span>
-                        <button class="btn btn-sm" data-drill="${esc(sc.name)}">Txns</button>
+                        <span class="mono">${fmt(item.cat.total, 2)}</span>
+                        <button class="btn btn-sm" data-drill="${esc(item.cat.name)}">Txns</button>
                       </div>
                     </div>
-                    <div class="bar-track" style="height:5px;"><div class="bar-fill" style="width:${Math.min(100, Math.abs(sc.total) / Math.max(1, p.total) * 100)}%;background:${idx === 0 ? "#fb923c" : "#fb7185"}"></div></div>
-                  </div>`;
-                }).join("")}
+                    <div class="bar-track" style="height:5px;"><div class="bar-fill" style="width:${Math.min(100, Math.abs(item.cat.total) / Math.max(1, Math.abs(p.total)) * 100)}%;background:${g.color || "var(--chart-1)"};opacity:${Math.max(0.45, 0.9 - idx * 0.15)}"></div></div>
+                  </div>`).join("")}
               </div>
             </div>`;
           }
@@ -1407,6 +1480,86 @@ function renderTransactions(): string {
   `;
 }
 
+function renderCategoriesEditor(): string {
+  const d = state.data!;
+  const cats = d.categories_config || [];
+  const ec = state.editingCategory || {
+    name: "",
+    tier: "1. Core Household Living",
+    icon: "🏷️",
+    color: "#3b82f6",
+    tags: [],
+    sublevels: [],
+  };
+  const subText = (ec.sublevels || [])
+    .map((s) => `${s.name}${s.tags?.length ? ` | ${s.tags.join(", ")}` : ""}`)
+    .join("\n");
+
+  return `
+    <div class="card">
+      <div class="card-title">
+        <span>${ec.id ? `Edit Breakdown Category (${esc(ec.name || "")})` : "Add Custom Breakdown Category & Sublevels"}</span>
+        ${ec.id ? `<button id="cat-clear" class="btn btn-sm">New Category</button>` : ""}
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Parent Category Name</label><input id="cat-name" class="input" placeholder="e.g. Dining, Kids, Home Improvement" value="${esc(ec.name || "")}" /></div>
+        <div class="field"><label>Tier</label>
+          <select id="cat-tier" class="select">
+            ${[
+              "1. Core Household Living",
+              "2. Custom Home Build & Major Capital",
+              "3. Business & Side Venture",
+              "4. Taxes, Remittances & Wealth",
+              "5. Other Credit Cards & Loans",
+            ].map((t) => `<option value="${esc(t)}" ${(ec.tier || "1. Core Household Living") === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>Icon (Emoji)</label><input id="cat-icon" class="input" style="max-width:90px;" value="${esc(ec.icon || "🏷️")}" /></div>
+        <div class="field"><label>Accent Color</label><input id="cat-color" type="color" class="input" style="height:34px;padding:2px;max-width:90px;" value="${esc(ec.color || "#3b82f6")}" /></div>
+        <div class="field"><label>Parent Default Tags (comma-separated)</label><input id="cat-tags" class="input mono" placeholder="e.g. dining, food" value="${esc((ec.tags || []).join(", "))}" /></div>
+      </div>
+      <div class="field" style="margin-top:8px;">
+        <label>Sublevels — one per line (optional <code>| tag1, tag2</code> after each sublevel name, e.g. <code>Restaurants &amp; Dining | restaurant, cafe</code>)</label>
+        <textarea id="cat-subs" class="input mono" rows="4" style="resize:vertical;" placeholder="Restaurants &amp; Dining | restaurant&#10;Food Delivery | food-delivery">${esc(subText)}</textarea>
+      </div>
+      <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="kpi-sub">Saved to <code>Config/categories.json</code> — powers Overview, Breakdowns, Rule Tags &amp; Statement Reprocessing across all years.</span>
+        <button id="cat-save" class="btn btn-primary btn-sm">Save Category to Config/</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>Configured Breakdown Categories (${cats.length})</span><span class="kpi-sub">${esc(d.meta.config_dir ? `${d.meta.config_dir}/categories.json` : "Default Taxonomy")}</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Parent Category &amp; Tier</th><th>Sublevels (in order)</th><th>Default Tags</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${cats.map((g) => `<tr>
+              <td>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${esc(g.color || "#3b82f6")};"></span>
+                  <strong>${g.icon} ${esc(g.name)}</strong>
+                </div>
+                <div class="kpi-sub">${esc(g.tier)}</div>
+              </td>
+              <td>
+                ${g.sublevels.length
+                  ? g.sublevels.map((s, i) => `<div style="font-size:12px;">${i + 1}. <strong>${esc(s.name)}</strong> ${s.tags.map((tg) => `<span class="badge badge-muted">#${esc(tg)}</span>`).join(" ")}</div>`).join("")
+                  : `<span class="kpi-sub">(No sublevels — flat category)</span>`}
+              </td>
+              <td>${g.tags.map((tg) => `<span class="badge badge-info">#${esc(tg)}</span>`).join(" ")}</td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" data-edit-cat="${esc(g.id)}">Edit</button>
+                <button class="btn btn-sm btn-danger" data-del-cat="${esc(g.id)}">×</button>
+              </td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 function renderMerchants(): string {
   const d = state.data!;
   const q = state.merchantSearch.trim().toLowerCase();
@@ -1414,7 +1567,7 @@ function renderMerchants(): string {
   const unmapped = d.unmapped_merchants || [];
   const rawList = d.top_merchants.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.canonical_merchant.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
   const unmappedList = unmapped.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.unmasked_merchant.toLowerCase().includes(q));
-  const er = state.editingRule || { pattern: "", match_mode: "substring", canonical_name: "", tier: "1. Core Household Living", category: d.facets.categories[0] || "", is_subscription: false, notes: "" };
+  const er = state.editingRule || { pattern: "", match_mode: "substring", canonical_name: "", tier: "1. Core Household Living", category: d.facets.categories[0] || "", tags: [], is_subscription: false, notes: "" };
   const ruleSort = state.tableSort.rules;
   const sortedRules = sortByCol(rules, ruleSort.col, ruleSort.dir, (r, c) => {
     if (c === "canonical_name") return r.canonical_name;
@@ -1434,11 +1587,25 @@ function renderMerchants(): string {
   });
 
   return `
+    <div class="card" style="padding:10px 14px;border-color:var(--c-info);background:var(--accent-soft);">
+      <div class="card-title" style="margin:0;flex-wrap:wrap;">
+        <div>
+          <strong>Shared Cross-Year Config/</strong>
+          <div class="kpi-sub">${d.meta.config_dir ? `📂 <code class="mono">${esc(d.meta.config_dir)}</code> (used across all annual reports &amp; during statement processing)` : "Demo Config (configure folders in Setup to persist to Config/)"}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm ${state.merchantSubTab === "rules" ? "btn-primary" : ""}" data-mr-subtab="rules">🏷️ Merchant Rules (${rules.length})</button>
+          <button class="btn btn-sm ${state.merchantSubTab === "categories" ? "btn-primary" : ""}" data-mr-subtab="categories">🗂️ Categories &amp; Sublevels (${(d.categories_config || []).length})</button>
+        </div>
+      </div>
+    </div>
+
+    ${state.merchantSubTab === "categories" ? renderCategoriesEditor() : `
     <div class="card">
       <div class="card-title">
-        <span>${er.id ? `Edit Merchant Rule (${esc(er.id)})` : "Create Merchant Mapping Rule (Substring or Regex)"}</span>
+        <span>${er.id ? `Edit Merchant Rule (${esc(er.id)})` : "Create Merchant Mapping Rule (Substring or Regex + Tags)"}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to review all unmapped/ambiguous merchants. Use regex rules (match_mode='regex') whenever raw strings contain rotating transaction IDs (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+'), and save them in batch using manage_merchant_mapping(action='batch_save', rules=[...]).">🤖 Auto-Classify Unmapped (${unmapped.length}) with Gemini</button>
+          <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to review all unmapped/ambiguous merchants. Use regex rules (match_mode='regex') whenever raw strings contain rotating transaction IDs (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+'), attach helpful tags, and save them in batch to Config/merchant_rules.json using manage_merchant_mapping(action='batch_save', rules=[...]).">🤖 Auto-Classify Unmapped (${unmapped.length}) with Gemini</button>
           ${er.id ? `<button id="mr-clear" class="btn btn-sm">New Rule</button>` : ""}
         </div>
       </div>
@@ -1457,32 +1624,33 @@ function renderMerchants(): string {
         <div class="field"><label>Clean Canonical Name</label><input id="mr-name" class="input" placeholder="e.g. Eastman Credit Union" value="${esc(er.canonical_name || "")}" /></div>
         <div class="field"><label>Target Tier (optional)</label>
           <select id="mr-tier" class="select">
-            <option value="">(Keep Existing Tier)</option>
+            <option value="">(Auto from Category)</option>
             ${d.facets.tiers.filter((t) => !t.startsWith("0.")).map((t) => `<option value="${esc(t)}" ${er.tier === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
           </select>
         </div>
-        <div class="field"><label>Target Category (optional)</label>
+        <div class="field"><label>Target Category / Sublevel</label>
           <select id="mr-cat" class="select">
             <option value="">(Keep Existing Category)</option>
             ${d.facets.categories.map((c) => `<option value="${esc(c)}" ${er.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
           </select>
         </div>
+        <div class="field"><label>🏷️ Custom Tags (comma-separated)</label><input id="mr-tags" class="input mono" placeholder="e.g. mortgage, fixed-cost, tax-deductible" value="${esc((er.tags || []).join(", "))}" /></div>
         <div class="field"><label>Notes</label><input id="mr-notes" class="input" placeholder="e.g. Mortgage payment with rotating ref ID" value="${esc(er.notes || "")}" /></div>
       </div>
       <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;"><input id="mr-sub" type="checkbox" ${er.is_subscription ? "checked" : ""} /> Recurring Subscription</label>
-        <button id="mr-save" class="btn btn-primary btn-sm">Save Rule &amp; Recompute</button>
+        <button id="mr-save" class="btn btn-primary btn-sm">Save Rule to Config/ &amp; Recompute</button>
       </div>
     </div>
 
     <div class="grid-2">
       <div class="card">
-        <div class="card-title"><span>Active Rules (${rules.length})</span><span class="kpi-sub">Deterministic Stage 1 (Substring &amp; Regex)</span></div>
+        <div class="card-title"><span>Active Rules (${rules.length})</span><span class="kpi-sub">Cross-Year Stage 1 (<code>Config/merchant_rules.json</code>)</span></div>
         <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
           <table>
             <thead><tr>
               ${thSort("rules", "canonical_name", "Pattern → Canonical", ruleSort.col, ruleSort.dir)}
-              ${thSort("rules", "category", "Assigned Category", ruleSort.col, ruleSort.dir)}
+              ${thSort("rules", "category", "Assigned Category & Tags", ruleSort.col, ruleSort.dir)}
               ${thSort("rules", "match_total", "Matches", ruleSort.col, ruleSort.dir, true)}
               <th>Actions</th>
             </tr></thead>
@@ -1493,7 +1661,10 @@ function renderMerchants(): string {
                   <strong class="mono">${esc(r.pattern)}</strong> → <strong>${esc(r.canonical_name)}</strong>
                   ${r.notes ? `<div class="kpi-sub">${esc(r.notes)}</div>` : ""}
                 </td>
-                <td>${esc(r.category || "(Keep existing)")}<div class="kpi-sub">${esc(r.tier || "")}</div></td>
+                <td>
+                  <div>${esc(r.category || "(Keep existing)")}</div>
+                  <div class="kpi-sub">${esc(r.tier || "")} ${(r.tags || []).map((tg) => `<span class="badge badge-info">#${esc(tg)}</span>`).join(" ")}</div>
+                </td>
                 <td class="num mono">${r.match_count}x<div class="kpi-sub">${fmt(r.match_total, 0)}</div></td>
                 <td style="white-space:nowrap;">
                   <button class="btn btn-sm" data-edit-rule="${esc(r.id)}">Edit</button>
@@ -1540,6 +1711,7 @@ function renderMerchants(): string {
         </div>
       </div>
     </div>
+    `}
   `;
 }
 
@@ -1720,6 +1892,10 @@ function renderSetup(): string {
           <input id="ws-anal" class="input mono" placeholder="/Users/you/Documents/Finance/Analyses" value="${esc(w.analyses_dir || "")}" />
         </div>
         <div class="field">
+          <label>Config Folder — Shared Cross-Year (optional; defaults to sibling <code>Config/</code>)</label>
+          <input id="ws-config" class="input mono" placeholder="/Users/you/Documents/Finance/Config" value="${esc(w.config_dir || "")}" />
+        </div>
+        <div class="field">
           <label>Home City / Region Keywords (comma-separated, excluded from away-from-home travel)</label>
           <input id="ws-home" class="input" placeholder="SEATTLE, BELLEVUE, WA" value="${esc((w.home_city_keywords || []).join(", "))}" />
         </div>
@@ -1728,10 +1904,11 @@ function renderSetup(): string {
           <input id="ws-zips" class="input mono" placeholder="98101, 98102, 98004" value="${esc((w.home_zips || []).join(", "))}" />
         </div>
       </div>
-      ${(d.meta.effective_statements_dir || d.meta.analyses_dir) ? `
+      ${(d.meta.effective_statements_dir || d.meta.analyses_dir || d.meta.config_dir) ? `
       <div style="margin-top:8px;padding:8px 10px;border-radius:7px;background:var(--bg-1);border:1px solid var(--bd-2);font-size:11.5px;color:var(--tx-2);display:flex;flex-wrap:wrap;gap:12px;">
-        <span>📂 <strong>Active Statements:</strong> <code class="mono">${esc(d.meta.effective_statements_dir || w.statements_dir || "(unset)")}</code></span>
-        <span>📊 <strong>Active Report Folder:</strong> <code class="mono">${esc(d.meta.analyses_dir || w.analyses_dir || "(unset)")}</code></span>
+        <span>📂 <strong>Statements:</strong> <code class="mono">${esc(d.meta.effective_statements_dir || w.statements_dir || "(unset)")}</code></span>
+        <span>📊 <strong>Report Output:</strong> <code class="mono">${esc(d.meta.analyses_dir || w.analyses_dir || "(unset)")}</code></span>
+        <span>🗂️ <strong>Shared Config/:</strong> <code class="mono">${esc(d.meta.config_dir || "(auto sibling Config/)")}</code></span>
       </div>` : ""}
       <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1859,6 +2036,9 @@ function renderModals(): string {
       <div class="field"><label>📝 Localized Expense Note (saved in Analyses folder — survives reprocess)</label>
         <textarea id="rc-notes" class="input" rows="2" style="resize:vertical;font-family:inherit;" placeholder="e.g. Work reimbursable, birthday gift, Amazon order item details, split 50/50...">${esc(t.notes || "")}</textarea>
       </div>
+      <div class="field"><label>🏷️ Custom Tags (comma-separated, e.g. <code>reimbursable, gift, tax-deductible</code>)</label>
+        <input id="rc-tags" class="input mono" placeholder="reimbursable, gift..." value="${esc((t.tags || []).join(", "))}" />
+      </div>
       <div class="field"><label>✈ Trip / Travel Intelligence Tag</label>
         <select id="rc-trip" class="select">
           <option value="AUTO">Auto-Detect (${t.trip_name ? `Matched: ${esc(t.trip_name)}` : "At Home"})</option>
@@ -1909,7 +2089,7 @@ function renderAll() {
     ["trips", `✈ Trips (${d.travel_intel?.trips_count ?? 0})`],
     ["subscriptions", `Subscriptions (${d.subscriptions.length})`],
     ["transactions", `Purchases (${d.facets.total_transactions.toLocaleString()})`],
-    ["merchants", `Merchant Map (${d.merchant_rules.length})`],
+    ["merchants", `Rules & Categories (${d.merchant_rules.length})`],
     ["reports", `Reports (${d.llm_reports.length})`],
     ["optimizer", "Optimizer"],
     ["alerts", `Alerts (${d.alerts.length})`],
@@ -2188,10 +2368,17 @@ function bindMainEvents() {
     });
   });
 
+  document.getElementById("btn-customize-cats")?.addEventListener("click", () => {
+    state.tab = "merchants";
+    state.merchantSubTab = "categories";
+    renderAll();
+  });
+
   // Setup & Reprocess events
   document.getElementById("ws-save")?.addEventListener("click", async () => {
     const statements_dir = (document.getElementById("ws-stmt") as HTMLInputElement)?.value.trim() || "";
     const analyses_dir = (document.getElementById("ws-anal") as HTMLInputElement)?.value.trim() || "";
+    const config_dir = (document.getElementById("ws-config") as HTMLInputElement)?.value.trim() || "";
     const active_report_name = (document.getElementById("ws-report-name") as HTMLInputElement)?.value.trim() || "";
     const statements_year = (document.getElementById("ws-stmt-year") as HTMLSelectElement)?.value || "";
     const home_city_keywords = ((document.getElementById("ws-home") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -2200,21 +2387,22 @@ function bindMainEvents() {
     const enable_gdrive_backup = Boolean((document.getElementById("ws-gdrive") as HTMLInputElement)?.checked);
     const gdrive_backup_folder = (document.getElementById("ws-gdrive-folder") as HTMLInputElement)?.value.trim() || "Household Finance Backups";
     const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", {
-      action: "configure", statements_dir, analyses_dir, active_report_name, statements_year, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder,
+      action: "configure", statements_dir, analyses_dir, config_dir, active_report_name, statements_year, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder,
     });
     if (res?.dashboard) { showToast("Workspace settings saved!"); applyServerDashboardUpdate(res.dashboard); }
   });
   document.getElementById("ws-reprocess")?.addEventListener("click", async () => {
     const statements_dir = (document.getElementById("ws-stmt") as HTMLInputElement)?.value.trim() || "";
     const analyses_dir = (document.getElementById("ws-anal") as HTMLInputElement)?.value.trim() || "";
+    const config_dir = (document.getElementById("ws-config") as HTMLInputElement)?.value.trim() || "";
     const active_report_name = (document.getElementById("ws-report-name") as HTMLInputElement)?.value.trim() || "";
     const statements_year = (document.getElementById("ws-stmt-year") as HTMLSelectElement)?.value || "";
     if (!statements_dir) { showToast("Enter your Statements Folder path first"); return; }
     state.reprocessing = true;
     renderMain();
-    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess", statements_dir, analyses_dir, active_report_name, statements_year });
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess", statements_dir, analyses_dir, config_dir, active_report_name, statements_year });
     state.reprocessing = false;
-    if (res?.dashboard) { showToast(`Reprocessed${active_report_name ? ` (${active_report_name})` : ""}!`); applyServerDashboardUpdate(res.dashboard, false); }
+    if (res?.dashboard) { showToast(`Reprocessed${active_report_name ? ` (${active_report_name})` : ""} using Config/ rules!`); applyServerDashboardUpdate(res.dashboard, false); }
     else renderMain();
   });
   document.getElementById("ws-toggle-demo")?.addEventListener("click", async () => {
@@ -2296,7 +2484,56 @@ function bindMainEvents() {
     });
   });
 
-  // Merchant Mapping events (Substring + Regex!)
+  // Merchant Mapping & Categories Config events (Config/merchant_rules.json + Config/categories.json)
+  main.querySelectorAll<HTMLElement>("[data-mr-subtab]").forEach((el) => {
+    el.addEventListener("click", () => { state.merchantSubTab = el.dataset.mrSubtab as "rules" | "categories"; renderMain(); });
+  });
+  document.getElementById("cat-clear")?.addEventListener("click", () => { state.editingCategory = null; renderMain(); });
+  document.getElementById("cat-save")?.addEventListener("click", async () => {
+    const name = (document.getElementById("cat-name") as HTMLInputElement)?.value.trim();
+    const tier = (document.getElementById("cat-tier") as HTMLSelectElement)?.value || "1. Core Household Living";
+    const icon = (document.getElementById("cat-icon") as HTMLInputElement)?.value.trim() || "🏷️";
+    const color = (document.getElementById("cat-color") as HTMLInputElement)?.value.trim() || "#3b82f6";
+    const tags = ((document.getElementById("cat-tags") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const subsRaw = ((document.getElementById("cat-subs") as HTMLTextAreaElement)?.value || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const sublevels = subsRaw.map((line) => {
+      const [sName, sTagsRaw] = line.split("|");
+      const sTags = (sTagsRaw || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const existingSub = state.editingCategory?.sublevels?.find((x) => x.name.toLowerCase() === (sName || "").trim().toLowerCase());
+      return {
+        id: existingSub?.id,
+        name: (sName || "").trim(),
+        full_name: existingSub?.full_name,
+        tags: sTags,
+        aliases: existingSub?.aliases,
+      };
+    }).filter((s) => s.name);
+    if (!name) { showToast("Enter a parent category name"); return; }
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_merchant_mapping", {
+      action: "save_category",
+      category_id: state.editingCategory?.id,
+      name,
+      tier,
+      icon,
+      color,
+      tags,
+      sublevels,
+    });
+    if (res?.dashboard) { state.editingCategory = null; showToast(`Saved category "${name}" to Config/categories.json`); applyServerDashboardUpdate(res.dashboard); }
+  });
+  main.querySelectorAll<HTMLElement>("[data-edit-cat]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.editingCategory = (state.data!.categories_config || []).find((c) => c.id === el.dataset.editCat) || null;
+      renderMain();
+    });
+  });
+  main.querySelectorAll<HTMLElement>("[data-del-cat]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const res = await callTool<{ dashboard: DashboardPayload }>("manage_merchant_mapping", { action: "delete_category", category_id: el.dataset.delCat! });
+      if (res?.dashboard) { showToast("Deleted category from Config/categories.json"); applyServerDashboardUpdate(res.dashboard); }
+    });
+  });
+
   main.querySelectorAll<HTMLElement>("[data-mlist]").forEach((el) => el.addEventListener("click", () => { state.merchantListMode = el.dataset.mlist as any; renderMain(); }));
   const mrSearch = document.getElementById("mr-search") as HTMLInputElement | null;
   mrSearch?.addEventListener("input", () => {
@@ -2312,11 +2549,12 @@ function bindMainEvents() {
     const canonical_name = (document.getElementById("mr-name") as HTMLInputElement)?.value.trim();
     const tier = (document.getElementById("mr-tier") as HTMLSelectElement)?.value || "";
     const category = (document.getElementById("mr-cat") as HTMLSelectElement)?.value || "";
+    const tags = ((document.getElementById("mr-tags") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
     const notes = (document.getElementById("mr-notes") as HTMLInputElement)?.value.trim() || "";
     const is_subscription = Boolean((document.getElementById("mr-sub") as HTMLInputElement)?.checked);
     if (!pattern || !canonical_name) { showToast("Enter both pattern and clean merchant name"); return; }
-    const res = await callTool<{ dashboard: DashboardPayload }>("manage_merchant_mapping", { action: "save", id: state.editingRule?.id, match_mode, pattern, canonical_name, tier, category, notes, is_subscription });
-    if (res?.dashboard) { state.editingRule = null; showToast(`Saved ${match_mode} rule → ${canonical_name}`); applyServerDashboardUpdate(res.dashboard); }
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_merchant_mapping", { action: "save", id: state.editingRule?.id, match_mode, pattern, canonical_name, tier, category, tags, notes, is_subscription });
+    if (res?.dashboard) { state.editingRule = null; showToast(`Saved ${match_mode} rule → ${canonical_name} in Config/`); applyServerDashboardUpdate(res.dashboard); }
   });
   main.querySelectorAll<HTMLElement>("[data-edit-rule]").forEach((el) => {
     el.addEventListener("click", () => { state.editingRule = state.data!.merchant_rules.find((r) => r.id === el.dataset.editRule) || null; renderMain(); });
@@ -2410,6 +2648,7 @@ function bindMainEvents() {
       const customCat = (document.getElementById("rc-custom") as HTMLInputElement).value.trim();
       const category = customCat || (document.getElementById("rc-cat") as HTMLSelectElement).value;
       const notes = (document.getElementById("rc-notes") as HTMLTextAreaElement)?.value ?? "";
+      const tags = ((document.getElementById("rc-tags") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
       const trip_id = (document.getElementById("rc-trip") as HTMLSelectElement)?.value;
       const apply_to_merchant = Boolean((document.getElementById("rc-all") as HTMLInputElement).checked);
       const res = await callTool<{ dashboard: DashboardPayload }>("recategorize_transaction", {
@@ -2418,6 +2657,7 @@ function bindMainEvents() {
         category,
         canonical_merchant,
         notes,
+        tags,
         apply_to_merchant,
         trip_id,
       });

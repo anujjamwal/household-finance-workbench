@@ -9,6 +9,20 @@ import {
   GENERIC_CANCEL_META,
   unmaskVendor,
 } from "./classifier.js";
+import {
+  buildCategoryLookup,
+  CategoryGroup,
+  formatSublevelFullName,
+  loadCategoriesConfig,
+  loadMerchantRulesConfig,
+  matchesMerchantRule,
+  MerchantRule,
+  normalizeTagList,
+  saveCategoriesConfig,
+  saveMerchantRulesConfig,
+  slugifyId,
+  validateRulePattern,
+} from "./config_store.js";
 import { computeStableTxId, ingestStatementsFolder, LocalizedTxOverride } from "./ingest.js";
 
 const APP_URI = "ui://household-finance/dashboard.html";
@@ -48,6 +62,7 @@ const OVERRIDES_PATH = path.join(DATA_DIR, "user_overrides.json");
 interface WorkspaceConfig {
   statements_dir: string;
   analyses_dir: string;
+  config_dir?: string;
   active_report_name?: string;
   statements_year?: string;
   custom_dataset_path?: string;
@@ -101,6 +116,7 @@ interface RawTxn {
     category?: string;
     canonical_merchant?: string;
     notes?: string;
+    tags?: string[];
     trip_id?: string;
     source?: "manual" | "llm";
     updated_at?: string;
@@ -139,18 +155,6 @@ interface TripDef {
   booking_window_end?: string;
   match_date_window?: boolean;
   notes?: string;
-}
-
-interface MerchantRule {
-  id: string;
-  pattern: string;
-  match_mode?: "substring" | "regex";
-  canonical_name: string;
-  tier: string;
-  category: string;
-  is_subscription?: boolean;
-  notes?: string;
-  updated_at: string;
 }
 
 interface SubOverride {
@@ -203,6 +207,7 @@ interface UserOverrides {
       category?: string;
       canonical_merchant?: string;
       notes?: string;
+      tags?: string[];
       source?: "manual" | "llm";
     }
   >;
@@ -315,49 +320,7 @@ function isDiningCategory(cat: string): boolean {
   );
 }
 
-// Compile & safely test a MerchantRule (supports substring, explicit regex mode, or /pattern/flags literal)
-export function validateRulePattern(pattern: string, matchMode?: "substring" | "regex"): string | null {
-  const trimmed = pattern.trim();
-  if (!trimmed) return "Pattern cannot be empty.";
-  const isSlashRegex = /^\/.+\/[gimsuy]*$/.test(trimmed);
-  if (matchMode === "regex" || isSlashRegex) {
-    try {
-      if (isSlashRegex) {
-        const lastSlash = trimmed.lastIndexOf("/");
-        new RegExp(trimmed.slice(1, lastSlash), trimmed.slice(lastSlash + 1) || "i");
-      } else {
-        new RegExp(trimmed, "i");
-      }
-    } catch (err) {
-      return `Invalid regex pattern "${trimmed}": ${err instanceof Error ? err.message : String(err)}`;
-    }
-  }
-  return null;
-}
-
-function matchesMerchantRule(rule: MerchantRule, rawMerchant: string, unmaskedMerchant: string): boolean {
-  const pat = (rule.pattern || "").trim();
-  if (!pat) return false;
-  const isSlashRegex = /^\/.+\/[gimsuy]*$/.test(pat);
-  if (rule.match_mode === "regex" || isSlashRegex) {
-    try {
-      let rx: RegExp;
-      if (isSlashRegex) {
-        const lastSlash = pat.lastIndexOf("/");
-        const body = pat.slice(1, lastSlash);
-        const flags = pat.slice(lastSlash + 1) || "i";
-        rx = new RegExp(body, flags.includes("i") ? flags : flags + "i");
-      } else {
-        rx = new RegExp(pat, "i");
-      }
-      return rx.test(rawMerchant) || rx.test(unmaskedMerchant);
-    } catch {
-      return false;
-    }
-  }
-  const upPat = pat.toUpperCase();
-  return rawMerchant.toUpperCase().includes(upPat) || unmaskedMerchant.toUpperCase().includes(upPat);
-}
+export { validateRulePattern };
 
 function loadWorkspaceConfig(): WorkspaceConfig {
   try {
@@ -366,6 +329,7 @@ function loadWorkspaceConfig(): WorkspaceConfig {
       return {
         statements_dir: parsed.statements_dir ?? "",
         analyses_dir: parsed.analyses_dir ?? "",
+        config_dir: parsed.config_dir ?? "",
         active_report_name: parsed.active_report_name ?? "",
         statements_year: parsed.statements_year ?? "",
         custom_dataset_path: parsed.custom_dataset_path,
@@ -387,6 +351,7 @@ function loadWorkspaceConfig(): WorkspaceConfig {
     return {
       statements_dir: "",
       analyses_dir: path.dirname(LEGACY_DATA_PATH),
+      config_dir: "",
       active_report_name: "",
       statements_year: "",
       custom_dataset_path: LEGACY_DATA_PATH,
@@ -401,6 +366,7 @@ function loadWorkspaceConfig(): WorkspaceConfig {
   return {
     statements_dir: "",
     analyses_dir: "",
+    config_dir: "",
     active_report_name: "",
     statements_year: "",
     home_city_keywords: ["SEATTLE", "BELLEVUE", "WA"],
@@ -538,6 +504,7 @@ function resolveEffectiveDirs(cfg: WorkspaceConfig): {
   effective_analyses_dir: string;
   effective_statements_dir: string;
   effective_statements_year: string;
+  effective_config_dir: string;
 } {
   const available_reports = !cfg.use_demo_data && cfg.analyses_dir ? discoverAvailableReports(cfg.analyses_dir) : [];
   const available_statement_years = !cfg.use_demo_data && cfg.statements_dir ? discoverStatementYears(cfg.statements_dir) : [];
@@ -554,6 +521,18 @@ function resolveEffectiveDirs(cfg: WorkspaceConfig): {
     if (safe) {
       effective_analyses_dir = path.join(cfg.analyses_dir, safe);
       effective_report_name = safe;
+    }
+  }
+
+  // Resolve shared cross-year Config/ directory (explicit config_dir OR sibling Config/ parallel to Analyses/ & Statements/)
+  let effective_config_dir = "";
+  if (!cfg.use_demo_data) {
+    if (cfg.config_dir && cfg.config_dir.trim()) {
+      effective_config_dir = cfg.config_dir.trim();
+    } else if (cfg.analyses_dir) {
+      effective_config_dir = path.join(path.dirname(cfg.analyses_dir), "Config");
+    } else if (cfg.statements_dir) {
+      effective_config_dir = path.join(path.dirname(cfg.statements_dir), "Config");
     }
   }
 
@@ -595,7 +574,40 @@ function resolveEffectiveDirs(cfg: WorkspaceConfig): {
     effective_analyses_dir,
     effective_statements_dir,
     effective_statements_year,
+    effective_config_dir,
   };
+}
+
+// Ensure Config/categories.json and Config/merchant_rules.json exist and stay cleanly synced
+function loadEffectiveConfig(cfg: WorkspaceConfig, ov: UserOverrides): {
+  configDir: string;
+  categories: CategoryGroup[];
+  rules: MerchantRule[];
+} {
+  const eff = resolveEffectiveDirs(cfg);
+  const configDir = eff.effective_config_dir;
+  if (!configDir) {
+    return {
+      configDir: "",
+      categories: loadCategoriesConfig(""),
+      rules: ov.merchant_rules,
+    };
+  }
+
+  // Load or initialize Config/categories.json
+  const categories = loadCategoriesConfig(configDir);
+  const catFile = path.join(configDir, "categories.json");
+  if (!fs.existsSync(catFile)) {
+    try { saveCategoriesConfig(configDir, categories); } catch { /* ignore */ }
+  }
+
+  // Load Config/merchant_rules.json, migrating existing plugin_data rules once if not yet present
+  let rules = loadMerchantRulesConfig(configDir);
+  if (rules === null) {
+    rules = [...ov.merchant_rules];
+    try { saveMerchantRulesConfig(configDir, rules); } catch { /* ignore */ }
+  }
+  return { configDir, categories, rules };
 }
 
 function resolveActiveDatasetPath(cfg: WorkspaceConfig): { datasetPath: string; isDemo: boolean } {
@@ -888,8 +900,10 @@ function buildLiveModel() {
   const raw = loadRawDataset(cfg);
   const ov = loadOverrides(raw);
   const analysesTxOv = loadAnalysesTxOverrides(cfg);
-
-  const rules = ov.merchant_rules;
+  const effCfg = loadEffectiveConfig(cfg, ov);
+  const categoriesConfig = effCfg.categories;
+  const catLookup = buildCategoryLookup(categoriesConfig);
+  const rules = effCfg.rules;
   const homeExclusions = [
     ...DEFAULT_ONLINE_EXCLUSIONS,
     ...cfg.home_city_keywords.map((k) => k.toUpperCase()).filter(Boolean),
@@ -921,7 +935,7 @@ function buildLiveModel() {
     const unmasked = t.unmasked_merchant || unmaskVendor(t.merchant).clean;
     let canonical = unmasked;
     let tier = t.tier;
-    let category = normalizeCategoryName(t.category);
+    let category = catLookup.normalizeCategory(normalizeCategoryName(t.category));
     let classification_source: ClassificationSource = t.classification_source || "deterministic";
     let confidence: "high" | "medium" | "low" = t.confidence || "high";
     let mapped_by_rule: string | undefined;
@@ -942,24 +956,26 @@ function buildLiveModel() {
         passenger: t.passenger,
       });
       tier = det.tier;
-      category = det.category;
+      category = catLookup.normalizeCategory(det.category);
       classification_source = det.classification_source;
       confidence = det.confidence;
       for (const tg of det.tags) tags.add(tg);
     }
 
-    // Apply user's persistent Merchant Rules (supports BOTH Substring & Regex!)
+    // Apply cross-year Config/merchant_rules.json (supports BOTH Substring & Regex + custom rule tags!)
     for (const r of rules) {
       if (matchesMerchantRule(r, t.merchant, unmasked)) {
         canonical = r.canonical_name || canonical;
         if (r.tier) tier = r.tier;
         if (r.category) {
-          category = normalizeCategoryName(r.category);
+          category = catLookup.normalizeCategory(normalizeCategoryName(r.category));
+          if (!r.tier) tier = catLookup.getTierForCategory(category) || tier;
           if (category.startsWith("Dining")) tags.add("dining");
           classification_source = "rule";
           confidence = "high";
           tags.delete("needs-llm-review");
         }
+        for (const rt of normalizeTagList(r.tags)) tags.add(rt);
         mapped_by_rule = r.id;
         break;
       }
@@ -985,7 +1001,8 @@ function buildLiveModel() {
         overridden = true;
       }
       if (txOv.category) {
-        category = normalizeCategoryName(txOv.category);
+        category = catLookup.normalizeCategory(normalizeCategoryName(txOv.category));
+        if (!txOv.tier) tier = catLookup.getTierForCategory(category) || tier;
         if (category.startsWith("Dining")) tags.add("dining");
         classification_source = txOv.source || "manual";
         confidence = "high";
@@ -995,10 +1012,16 @@ function buildLiveModel() {
       if (txOv.notes !== undefined) {
         notes = txOv.notes;
       }
+      if ("tags" in txOv && Array.isArray(txOv.tags)) {
+        for (const lt of normalizeTagList(txOv.tags)) tags.add(lt);
+      }
       if ("updated_at" in txOv && txOv.updated_at) {
         override_updated_at = txOv.updated_at;
       }
     }
+
+    // Attach default category & sublevel tags from Config/categories.json
+    for (const ct of catLookup.getTagsForCategory(category)) tags.add(ct);
 
     const base_tier = tier;
     const base_category = category;
@@ -1397,6 +1420,7 @@ function buildLiveModel() {
       ...(raw.meta || {}),
       report_path: effectiveReportPath,
       analyses_dir: eff.effective_analyses_dir || cfg.analyses_dir || "",
+      config_dir: effCfg.configDir,
       active_report_name: eff.effective_report_name,
       effective_statements_dir: eff.effective_statements_dir,
       effective_statements_year: eff.effective_statements_year,
@@ -1405,10 +1429,12 @@ function buildLiveModel() {
       file_reports_count: fileReports.length,
       overrides_count: effectiveTxns.filter((t) => t.overridden || Boolean(t.notes)).length,
       rules_count: rules.length,
+      categories_count: categoriesConfig.length,
       github_repo_url: GITHUB_REPO_URL,
       github_issues_url: GITHUB_ISSUES_URL,
     },
     workspace: cfg,
+    categories_config: categoriesConfig,
     classification_stats: clsStats,
     unmapped_merchants: unmappedMerchants,
     kpis,
@@ -1633,9 +1659,10 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
     flow: "spend",
     limit: 80,
   });
-  const categories = [...new Set(m.transactions.map((t) => t.category))].sort();
-  const tiersList = [...new Set(m.transactions.map((t) => t.tier))].sort();
-  const tagsList = [...new Set(m.transactions.flatMap((t) => t.tags))].sort();
+  const catLookup = buildCategoryLookup(m.categories_config);
+  const categories = [...new Set([...catLookup.allCategoryNames, ...m.transactions.map((t) => t.category)])].sort();
+  const tiersList = [...new Set([...m.categories_config.map((g) => g.tier), ...m.transactions.map((t) => t.tier)])].sort();
+  const tagsList = [...new Set([...m.categories_config.flatMap((g) => [...g.tags, ...g.sublevels.flatMap((s) => s.tags)]), ...m.transactions.flatMap((t) => t.tags)])].sort();
   const sourcesList = [...new Set(m.transactions.map((t) => t.source))].sort();
   const membersList = [...new Set(m.transactions.map((t) => t.who))].sort();
   return {
@@ -1648,6 +1675,7 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
     },
     meta: m.meta,
     workspace: m.workspace,
+    categories_config: m.categories_config,
     classification_stats: m.classification_stats,
     unmapped_merchants: m.unmapped_merchants,
     kpis: m.kpis,
@@ -1677,7 +1705,7 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
 
 const server = new McpServer({
   name: "household-finance",
-  version: "2.4.0",
+  version: "2.5.0",
 });
 
 // UI Resource
@@ -1809,7 +1837,7 @@ server.registerTool(
     const m = buildLiveModel();
     const map: Record<string, Record<string, unknown>> = {
       overview: { meta: m.meta, kpis: m.kpis, classification_stats: m.classification_stats },
-      tiers: { tiers: m.tiers },
+      tiers: { tiers: m.tiers, categories_config: m.categories_config },
       monthly: { monthly: m.monthly },
       trips: { travel_intel: m.travel_intel },
       subscriptions: { subscriptions: m.subscriptions },
@@ -1817,9 +1845,9 @@ server.registerTool(
       amex_perks: { amex_perks: m.amex_perks },
       amazon: { amazon: m.amazon },
       optimization: { levers: m.levers },
-      merchants: { merchant_rules: m.merchant_rules, top_merchants: m.top_merchants },
+      merchants: { config_dir: m.meta.config_dir, categories_config: m.categories_config, merchant_rules: m.merchant_rules, top_merchants: m.top_merchants },
       reports: { llm_reports: m.llm_reports },
-      setup: { workspace: m.workspace, classification_stats: m.classification_stats, meta: m.meta },
+      setup: { workspace: m.workspace, config_dir: m.meta.config_dir, classification_stats: m.classification_stats, meta: m.meta },
       unmapped: { classification_stats: m.classification_stats, unmapped_merchants: m.unmapped_merchants },
     };
     const payload = map[section];
@@ -1840,7 +1868,8 @@ server.registerTool(
       tier: z.string().optional(),
       canonical_merchant: z.string().optional().describe("Optional localized merchant label for this specific expense"),
       notes: z.string().optional().describe("Localized note for this specific expense (e.g. 'Work reimbursable', 'Birthday gift', 'Amazon order item details')"),
-      apply_to_merchant: z.boolean().optional().describe("Default false (localized to this single expense). Set true to also create a reusable Merchant Rule."),
+      tags: z.array(z.string()).optional().describe("Optional custom localized tags for this specific expense (e.g. ['reimbursable', 'gift'])"),
+      apply_to_merchant: z.boolean().optional().describe("Default false (localized to this single expense). Set true to also create a reusable Merchant Rule in Config/merchant_rules.json."),
       match_mode: z.enum(["substring", "regex"]).optional(),
       trip_id: z.string().optional().describe("'AUTO', 'NONE', or a Trip ID"),
       source: z.enum(["manual", "llm"]).optional(),
@@ -1876,11 +1905,12 @@ server.registerTool(
       };
     }
 
-    const normalizedCat = args.category ? normalizeCategoryName(args.category) : undefined;
+    const effCfg = loadEffectiveConfig(cfg, ov);
+    const catLookup = buildCategoryLookup(effCfg.categories);
+    const normalizedCat = args.category ? catLookup.normalizeCategory(normalizeCategoryName(args.category)) : undefined;
     let chosenTier = args.tier || target.base_tier;
     if (!args.tier && normalizedCat) {
-      const existing = m.transactions.find((t) => t.base_category === normalizedCat);
-      if (existing) chosenTier = existing.base_tier;
+      chosenTier = catLookup.getTierForCategory(normalizedCat) || m.transactions.find((t) => t.base_category === normalizedCat)?.base_tier || chosenTier;
     }
 
     if (args.trip_id !== undefined) {
@@ -1894,19 +1924,23 @@ server.registerTool(
 
     if (args.apply_to_merchant && normalizedCat) {
       const pat = target.raw_merchant.trim();
-      const idx = ov.merchant_rules.findIndex((r) => r.pattern.toUpperCase() === pat.toUpperCase());
+      const rules = [...effCfg.rules];
+      const idx = rules.findIndex((r) => r.pattern.toUpperCase() === pat.toUpperCase());
       const rule: MerchantRule = {
-        id: idx >= 0 ? ov.merchant_rules[idx].id : `R${String(Date.now()).slice(-5)}`,
+        id: idx >= 0 ? rules[idx].id : `R${String(Date.now()).slice(-5)}`,
         pattern: pat,
         match_mode: args.match_mode || "substring",
         canonical_name: args.canonical_merchant || target.canonical_merchant,
         tier: chosenTier,
         category: normalizedCat,
+        tags: args.tags ? normalizeTagList(args.tags) : rules[idx]?.tags || [],
         notes: args.notes || "Created from inline recategorization",
         updated_at: new Date().toISOString().slice(0, 10),
       };
-      if (idx >= 0) ov.merchant_rules[idx] = rule;
-      else ov.merchant_rules.unshift(rule);
+      if (idx >= 0) rules[idx] = rule;
+      else rules.unshift(rule);
+      ov.merchant_rules = rules;
+      if (effCfg.configDir) saveMerchantRulesConfig(effCfg.configDir, rules);
     }
 
     // Always persist localized note / single-expense override when not exclusively creating a global rule (or when notes/trip/single-expense edit provided)
@@ -1918,6 +1952,7 @@ server.registerTool(
       ...(prevLocal.category ? { category: prevLocal.category } : {}),
       ...(prevLocal.canonical_merchant ? { canonical_merchant: prevLocal.canonical_merchant } : {}),
       ...(prevLocal.notes ? { notes: prevLocal.notes } : {}),
+      ...("tags" in prevLocal && Array.isArray(prevLocal.tags) && prevLocal.tags.length ? { tags: prevLocal.tags } : {}),
       ...("trip_id" in prevLocal && prevLocal.trip_id ? { trip_id: prevLocal.trip_id } : {}),
       source: args.source || prevLocal.source || "manual",
       updated_at: nowIso,
@@ -1944,6 +1979,12 @@ server.registerTool(
       else delete nextLocal.notes;
       hasLocalizedChange = true;
     }
+    if (args.tags !== undefined) {
+      const cleanedTags = normalizeTagList(args.tags);
+      if (cleanedTags.length) nextLocal.tags = cleanedTags;
+      else delete nextLocal.tags;
+      hasLocalizedChange = true;
+    }
     if (args.trip_id !== undefined) {
       if (args.trip_id === "AUTO" || args.trip_id === "") delete nextLocal.trip_id;
       else nextLocal.trip_id = args.trip_id;
@@ -1951,7 +1992,7 @@ server.registerTool(
     }
 
     if (hasLocalizedChange) {
-      const isEmpty = !nextLocal.category && !nextLocal.tier && !nextLocal.canonical_merchant && !nextLocal.notes && !nextLocal.trip_id;
+      const isEmpty = !nextLocal.category && !nextLocal.tier && !nextLocal.canonical_merchant && !nextLocal.notes && !nextLocal.tags?.length && !nextLocal.trip_id;
       if (isEmpty) {
         delete ov.tx_overrides[txId];
         delete analysesTxOv[txId];
@@ -1962,6 +2003,7 @@ server.registerTool(
           category: nextLocal.category,
           canonical_merchant: nextLocal.canonical_merchant,
           notes: nextLocal.notes,
+          tags: nextLocal.tags,
           source: nextLocal.source,
         };
         analysesTxOv[txId] = nextLocal;
@@ -1985,7 +2027,7 @@ server.registerTool(
   }
 );
 
-// Tool 5: Merchant Mapping Rules (Supports Substring + Regex + Batch Save for LLM!)
+// Tool 5: Shared Config/ Manager — Cross-Year Merchant Rules (Substring & Regex) + Customizable Categories & Sublevels
 const ruleItemSchema = z.object({
   id: z.string().optional(),
   pattern: z.string().min(2).describe("Substring or regular expression (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+')"),
@@ -1993,27 +2035,45 @@ const ruleItemSchema = z.object({
   canonical_name: z.string().min(1).describe("Clean canonical merchant name (e.g. 'Eastman Credit Union')"),
   tier: z.string().optional(),
   category: z.string().optional(),
+  tags: z.array(z.string()).optional().describe("Custom tags attached to every transaction matching this rule (e.g. ['mortgage', 'fixed-cost'])"),
   is_subscription: z.boolean().optional(),
   notes: z.string().optional(),
+});
+
+const sublevelItemSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1),
+  full_name: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+  aliases: z.array(z.string()).optional(),
 });
 
 server.registerTool(
   "manage_merchant_mapping",
   {
-    title: "Manage Merchant Mapping Rules (Substring & Regex)",
+    title: "Manage Config/ Merchant Rules & Breakdown Categories",
     description:
-      "Create/update (action='save'), batch-create from LLM classification (action='batch_save'), or delete (action='delete') persistent merchant mapping rules supporting BOTH substring and regular-expression matching (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-.*' → 'Eastman Credit Union' | Mortgage).",
+      "Manage cross-year Config/merchant_rules.json (action='save' | 'batch_save' | 'delete' supporting Substring, Regex, category/sublevel & custom tags) AND customizable Config/categories.json breakdown parent categories & sublevels (action='save_category' | 'delete_category'). Shared across all annual reports and applied automatically during statement processing.",
     inputSchema: {
-      action: z.enum(["save", "batch_save", "delete"]).default("save"),
+      action: z.enum(["save", "batch_save", "delete", "save_category", "delete_category"]).default("save"),
+      // Merchant rule fields
       id: z.string().optional(),
       pattern: z.string().optional(),
       match_mode: z.enum(["substring", "regex"]).optional(),
       canonical_name: z.string().optional(),
       tier: z.string().optional(),
       category: z.string().optional(),
+      tags: z.array(z.string()).optional(),
       is_subscription: z.boolean().optional(),
       notes: z.string().optional(),
       rules: z.array(ruleItemSchema).optional().describe("Array of rules for action='batch_save'"),
+      // Category & sublevel fields (for save_category / delete_category)
+      category_id: z.string().optional().describe("Parent category ID (e.g. 'dining', 'kids')"),
+      sublevel_id: z.string().optional().describe("Optional sublevel ID to delete in action='delete_category'"),
+      name: z.string().optional().describe("Parent category name (e.g. 'Home Improvement')"),
+      icon: z.string().optional().describe("Emoji icon for parent category (e.g. '🔨')"),
+      color: z.string().optional().describe("Hex accent color (e.g. '#f97316')"),
+      sublevels: z.array(sublevelItemSchema).optional().describe("Ordered list of sublevels under this parent category"),
     },
     _meta: { ui: { visibility: ["model", "app"] } },
   },
@@ -2021,15 +2081,82 @@ server.registerTool(
     const cfg = loadWorkspaceConfig();
     const raw = loadRawDataset(cfg);
     const ov = loadOverrides(raw);
+    const effCfg = loadEffectiveConfig(cfg, ov);
 
-    if (args.action === "delete") {
-      if (!args.id) return { content: [{ type: "text", text: "Missing rule id for delete." }], isError: true };
-      const before = ov.merchant_rules.length;
-      ov.merchant_rules = ov.merchant_rules.filter((r) => r.id !== args.id);
-      saveOverrides(ov);
+    // Customizable Breakdown Categories & Sublevels (Config/categories.json)
+    if (args.action === "save_category") {
+      const name = (args.name || "").trim();
+      if (!name) return { content: [{ type: "text", text: "Category name is required for save_category." }], isError: true };
+      const cats = [...effCfg.categories];
+      const targetId = (args.category_id || "").trim() || slugifyId(name);
+      const idx = cats.findIndex((c) => c.id === targetId || c.name.toLowerCase() === name.toLowerCase());
+      const existing = idx >= 0 ? cats[idx] : undefined;
+      const tier = (args.tier || existing?.tier || "1. Core Household Living").trim();
+      const rawSubs = args.sublevels ?? existing?.sublevels ?? [];
+      const sublevels = rawSubs.map((s, i) => {
+        const sName = s.name.trim();
+        return {
+          id: (s.id || "").trim() || slugifyId(`${targetId}-${sName}-${i}`),
+          name: sName,
+          full_name: (s.full_name || "").trim() || (rawSubs.length === 1 && sName.toLowerCase() === name.toLowerCase() ? name : formatSublevelFullName(name, sName)),
+          tags: normalizeTagList(s.tags),
+          ...(s.aliases?.length ? { aliases: s.aliases.map((a) => a.trim()).filter(Boolean) } : {}),
+        };
+      });
+      const nextGroup: CategoryGroup = {
+        id: existing?.id || targetId,
+        name,
+        tier,
+        icon: (args.icon || existing?.icon || "🏷️").trim(),
+        color: (args.color || existing?.color || "#3b82f6").trim(),
+        tags: normalizeTagList(args.tags ?? existing?.tags ?? [slugifyId(name)]),
+        sublevels,
+      };
+      if (idx >= 0) cats[idx] = nextGroup;
+      else cats.push(nextGroup);
+      const savedPath = effCfg.configDir ? saveCategoriesConfig(effCfg.configDir, cats) : "";
       const updated = makeDashboardPayload();
       return {
-        content: [{ type: "text", text: before === ov.merchant_rules.length ? `Rule ${args.id} not found.` : `Deleted merchant rule ${args.id}.` }],
+        content: [
+          {
+            type: "text",
+            text: `Saved category "${nextGroup.name}" (${nextGroup.sublevels.length} sublevel(s), tags: ${nextGroup.tags.join(", ") || "none"})${savedPath ? ` → ${savedPath}` : ""}.`,
+          },
+        ],
+        structuredContent: { ok: true, category: nextGroup, file: savedPath, dashboard: updated },
+      };
+    }
+
+    if (args.action === "delete_category") {
+      if (!args.category_id) return { content: [{ type: "text", text: "category_id is required for delete_category." }], isError: true };
+      const cats = [...effCfg.categories];
+      const idx = cats.findIndex((c) => c.id === args.category_id);
+      if (idx < 0) return { content: [{ type: "text", text: `Category ${args.category_id} not found.` }], isError: true };
+      let msg = "";
+      if (args.sublevel_id) {
+        cats[idx] = { ...cats[idx], sublevels: cats[idx].sublevels.filter((s) => s.id !== args.sublevel_id) };
+        msg = `Deleted sublevel ${args.sublevel_id} from ${cats[idx].name}.`;
+      } else {
+        msg = `Deleted category "${cats[idx].name}".`;
+        cats.splice(idx, 1);
+      }
+      if (effCfg.configDir) saveCategoriesConfig(effCfg.configDir, cats);
+      const updated = makeDashboardPayload();
+      return { content: [{ type: "text", text: msg }], structuredContent: { ok: true, dashboard: updated } };
+    }
+
+    // Merchant Mapping Rules (Config/merchant_rules.json)
+    const rules = [...effCfg.rules];
+    if (args.action === "delete") {
+      if (!args.id) return { content: [{ type: "text", text: "Missing rule id for delete." }], isError: true };
+      const before = rules.length;
+      const nextRules = rules.filter((r) => r.id !== args.id);
+      ov.merchant_rules = nextRules;
+      saveOverrides(ov);
+      if (effCfg.configDir) saveMerchantRulesConfig(effCfg.configDir, nextRules);
+      const updated = makeDashboardPayload();
+      return {
+        content: [{ type: "text", text: before === nextRules.length ? `Rule ${args.id} not found.` : `Deleted merchant rule ${args.id} from Config.` }],
         structuredContent: { ok: true, dashboard: updated },
       };
     }
@@ -2045,6 +2172,7 @@ server.registerTool(
               canonical_name: args.canonical_name || "",
               tier: args.tier,
               category: args.category,
+              tags: args.tags,
               is_subscription: args.is_subscription,
               notes: args.notes,
             },
@@ -2052,6 +2180,7 @@ server.registerTool(
 
     if (items.length === 0) return { content: [{ type: "text", text: "No rules provided." }], isError: true };
 
+    const catLookup = buildCategoryLookup(effCfg.categories);
     const now = new Date().toISOString().slice(0, 10);
     const savedIds: string[] = [];
     for (let i = 0; i < items.length; i++) {
@@ -2063,35 +2192,41 @@ server.registerTool(
       if (err) return { content: [{ type: "text", text: err }], isError: true };
       if (!canonicalName) return { content: [{ type: "text", text: "canonical_name is required." }], isError: true };
 
-      let idx = it.id ? ov.merchant_rules.findIndex((r) => r.id === it.id) : -1;
-      if (idx < 0) idx = ov.merchant_rules.findIndex((r) => r.pattern.toUpperCase() === pattern.toUpperCase());
+      let idx = it.id ? rules.findIndex((r) => r.id === it.id) : -1;
+      if (idx < 0) idx = rules.findIndex((r) => r.pattern.toUpperCase() === pattern.toUpperCase());
+
+      const normCat = it.category?.trim() ? catLookup.normalizeCategory(it.category.trim()) : "";
+      const resolvedTier = it.tier?.trim() || (normCat ? catLookup.getTierForCategory(normCat) || "1. Core Household Living" : "");
 
       const rule: MerchantRule = {
-        id: idx >= 0 ? ov.merchant_rules[idx].id : `R${String(Date.now() + i).slice(-5)}`,
+        id: idx >= 0 ? rules[idx].id : `R${String(Date.now() + i).slice(-5)}`,
         pattern,
         match_mode: mode,
         canonical_name: canonicalName,
-        tier: it.tier?.trim() || (it.category ? "1. Core Household Living" : ""),
-        category: it.category?.trim() || "",
+        tier: resolvedTier,
+        category: normCat,
+        tags: normalizeTagList(it.tags),
         is_subscription: Boolean(it.is_subscription),
         notes: it.notes?.trim() || "",
         updated_at: now,
       };
-      if (idx >= 0) ov.merchant_rules[idx] = rule;
-      else ov.merchant_rules.unshift(rule);
+      if (idx >= 0) rules[idx] = rule;
+      else rules.unshift(rule);
       savedIds.push(rule.id);
     }
 
+    ov.merchant_rules = rules;
     saveOverrides(ov);
+    const savedFile = effCfg.configDir ? saveMerchantRulesConfig(effCfg.configDir, rules) : "";
     const updated = makeDashboardPayload();
     const firstRule = updated.merchant_rules.find((r) => r.id === savedIds[0]);
     const summary =
       items.length === 1
-        ? `Saved ${firstRule?.match_mode || "substring"} mapping "${firstRule?.pattern}" → "${firstRule?.canonical_name}" (${firstRule?.match_count ?? 0} txns matched, $${(firstRule?.match_total ?? 0).toFixed(2)}).`
-        : `Saved ${items.length} merchant mapping rules. Remaining unmapped transactions: ${updated.classification_stats.unmapped_count}.`;
+        ? `Saved ${firstRule?.match_mode || "substring"} rule "${firstRule?.pattern}" → "${firstRule?.canonical_name}" (${firstRule?.match_count ?? 0} txns, $${(firstRule?.match_total ?? 0).toFixed(2)})${savedFile ? ` in ${savedFile}` : ""}.`
+        : `Saved ${items.length} merchant mapping rules${savedFile ? ` to ${savedFile}` : ""}. Remaining unmapped: ${updated.classification_stats.unmapped_count}.`;
     return {
       content: [{ type: "text", text: summary }],
-      structuredContent: { ok: true, rule: firstRule, saved_count: items.length, dashboard: updated },
+      structuredContent: { ok: true, rule: firstRule, file: savedFile, saved_count: items.length, dashboard: updated },
     };
   }
 );
@@ -2277,6 +2412,7 @@ server.registerTool(
       // configure fields
       statements_dir: z.string().optional().describe("Absolute path to Statements root folder (supports per-year subdirectories like 2025/, 2026/, or flat CSVs)"),
       analyses_dir: z.string().optional().describe("Absolute path to Analyses root folder (each named/annual report lives in its own subdirectory, e.g. Analyses/2026/)"),
+      config_dir: z.string().optional().describe("Absolute path to shared cross-year Config/ folder holding categories.json & merchant_rules.json (defaults to sibling Config/ parallel to Statements/ and Analyses/)"),
       active_report_name: z.string().optional().describe("Named/annual report subdirectory under analyses_dir (e.g. '2026', '2025', '2026-Annual-Audit', or '__root__')"),
       statements_year: z.string().optional().describe("Optional year subdirectory under statements_dir (e.g. '2026', '2025', or '__root__')"),
       custom_dataset_path: z.string().optional().describe("Optional path to an existing audit_dataset.json"),
@@ -2354,6 +2490,7 @@ server.registerTool(
     if (args.action === "configure") {
       if (args.statements_dir !== undefined) cfg.statements_dir = args.statements_dir.trim();
       if (args.analyses_dir !== undefined) cfg.analyses_dir = args.analyses_dir.trim();
+      if (args.config_dir !== undefined) cfg.config_dir = args.config_dir.trim();
       if (args.active_report_name !== undefined) {
         const rn = args.active_report_name.trim();
         cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
@@ -2376,7 +2513,7 @@ server.registerTool(
         content: [
           {
             type: "text",
-            text: `Saved workspace settings: report="${eff.effective_report_name || "(root)"}", statements="${eff.effective_statements_dir || "(unset)"}", analyses="${eff.effective_analyses_dir || "(unset)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`,
+            text: `Saved workspace settings: report="${eff.effective_report_name || "(root)"}", statements="${eff.effective_statements_dir || "(unset)"}", analyses="${eff.effective_analyses_dir || "(unset)"}", config="${eff.effective_config_dir || "(demo)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`,
           },
         ],
         structuredContent: { ok: true, workspace: cfg, resolved: eff, dashboard: updated },
@@ -2386,6 +2523,7 @@ server.registerTool(
     // action === "reprocess"
     if (args.statements_dir !== undefined) cfg.statements_dir = args.statements_dir.trim();
     if (args.analyses_dir !== undefined) cfg.analyses_dir = args.analyses_dir.trim();
+    if (args.config_dir !== undefined) cfg.config_dir = args.config_dir.trim();
     if (args.active_report_name !== undefined) {
       const rn = args.active_report_name.trim();
       cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
@@ -2397,17 +2535,22 @@ server.registerTool(
     cfg.use_demo_data = false;
 
     const eff = resolveEffectiveDirs(cfg);
+    // Ensure Config/ files are initialized/migrated before running ingestion!
+    const rawPre = loadRawDataset(cfg);
+    const ovPre = loadOverrides(rawPre);
+    const effCfg = loadEffectiveConfig(cfg, ovPre);
+
     const stmtDir = eff.effective_statements_dir || cfg.statements_dir || "";
     const analDir = eff.effective_analyses_dir || cfg.analyses_dir || DATA_DIR;
     const reportLabel = eff.effective_report_name && eff.effective_report_name !== "__root__" ? eff.effective_report_name : "";
     if (!stmtDir) {
       return {
-        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir, analyses_dir, and optional Report Name / Year first in the Setup tab." }],
+        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir, analyses_dir, config_dir, and optional Report Name / Year first in the Setup tab." }],
         isError: true,
       };
     }
     try {
-      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel);
+      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel, effCfg.configDir);
       cfg.last_reprocessed_at = new Date().toISOString();
       cfg.last_reprocess_files = result.files_processed;
       saveWorkspaceConfig(cfg);

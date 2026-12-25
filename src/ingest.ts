@@ -5,6 +5,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { classifyDeterministic, GENERIC_CANCEL_META, unmaskVendor } from "./classifier.js";
+import {
+  buildCategoryLookup,
+  loadCategoriesConfig,
+  loadMerchantRulesConfig,
+  matchesMerchantRule,
+  normalizeTagList,
+} from "./config_store.js";
 
 export interface LocalizedTxOverride {
   tx_id: string;
@@ -12,6 +19,7 @@ export interface LocalizedTxOverride {
   category?: string;
   canonical_merchant?: string;
   notes?: string;
+  tags?: string[];
   trip_id?: string;
   source?: "manual" | "llm";
   updated_at?: string;
@@ -170,7 +178,8 @@ export function ingestStatementsFolder(
   statementsDir: string,
   analysesDir?: string,
   homeKeywords: string[] = [],
-  reportName?: string
+  reportName?: string,
+  configDir?: string
 ): IngestSummary {
   const files = findCsvFiles(statementsDir);
   if (files.length === 0) {
@@ -180,6 +189,12 @@ export function ingestStatementsFolder(
   const dedup = new Set<string>();
   const occCounts = new Map<string, number>();
   const txns: IngestedTxn[] = [];
+
+  // Load shared cross-year Config/ (categories taxonomy + merchant map rules) used during processing!
+  const categoriesConfig = loadCategoriesConfig(configDir || "");
+  const catLookup = buildCategoryLookup(categoriesConfig);
+  const merchantRules = loadMerchantRulesConfig(configDir || "") || [];
+  let rulesMatchedCount = 0;
 
   // Preserve any localized category overrides & notes saved in analyses_dir/transaction_overrides.json
   let localizedOverrides: Record<string, LocalizedTxOverride> = {};
@@ -363,7 +378,50 @@ export function ingestStatementsFolder(
         passenger: passenger || undefined,
       });
 
+      let tier = cls.tier;
+      let category = catLookup.normalizeCategory(cls.category);
+      let unmaskedName = cls.unmasked_merchant;
+      let clsSource: IngestedTxn["classification_source"] = cls.classification_source;
+      let confidence: IngestedTxn["confidence"] = cls.confidence;
+      const tagSet = new Set<string>(cls.tags);
+
+      // Apply cross-year Config/merchant_rules.json during processing!
+      for (const r of merchantRules) {
+        if (matchesMerchantRule(r, merchant, cls.unmasked_merchant)) {
+          if (r.canonical_name) unmaskedName = r.canonical_name;
+          if (r.tier) tier = r.tier;
+          if (r.category) {
+            category = catLookup.normalizeCategory(r.category);
+            if (!r.tier) tier = catLookup.getTierForCategory(category) || tier;
+            clsSource = "rule";
+            confidence = "high";
+            tagSet.delete("needs-llm-review");
+          }
+          for (const rt of normalizeTagList(r.tags)) tagSet.add(rt);
+          rulesMatchedCount += 1;
+          break;
+        }
+      }
+
+      // Attach default category + sublevel tags from Config/categories.json
+      for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
+
+      // Apply report-local transaction override & notes if present
       const existingOv = localizedOverrides[stableId];
+      if (existingOv?.category) {
+        category = catLookup.normalizeCategory(existingOv.category);
+        tier = existingOv.tier || catLookup.getTierForCategory(category) || tier;
+        clsSource = existingOv.source || "manual";
+        confidence = "high";
+        tagSet.delete("needs-llm-review");
+        for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
+      } else if (existingOv?.tier) {
+        tier = existingOv.tier;
+      }
+      if (existingOv?.tags?.length) {
+        for (const lt of normalizeTagList(existingOv.tags)) tagSet.add(lt);
+      }
+
       txns.push({
         id: stableId,
         ...(refId ? { ref_id: refId } : {}),
@@ -373,20 +431,20 @@ export function ingestStatementsFolder(
         source,
         who,
         merchant,
-        unmasked_merchant: cls.unmasked_merchant,
+        unmasked_merchant: existingOv?.canonical_merchant || unmaskedName,
         ...(amexCat ? { amex_category: amexCat } : {}),
         ...(passenger ? { passenger } : {}),
         ...(uberZip ? { uber_zip: uberZip } : {}),
         ...(foreignSpend ? { foreign_spend: foreignSpend } : {}),
         ...(cityState ? { city_state: cityState } : {}),
-        tags: cls.tags,
-        tier: existingOv?.tier || cls.tier,
-        category: existingOv?.category || cls.category,
-        subcategory: amexCat || appleCat || cls.category,
+        tags: [...tagSet].sort(),
+        tier,
+        category,
+        subcategory: amexCat || appleCat || category,
         amount,
         flow,
-        classification_source: existingOv?.category ? (existingOv.source || "manual") : cls.classification_source,
-        confidence: existingOv?.category ? "high" : cls.confidence,
+        classification_source: clsSource,
+        confidence,
         ...(existingOv?.notes ? { notes: existingOv.notes } : {}),
         ...(existingOv ? { user_override: { ...existingOv } } : {}),
       });
@@ -550,9 +608,11 @@ export function ingestStatementsFolder(
     meta: {
       household: "Household Finance Workbench",
       report_name: reportName || "",
+      config_dir: configDir || "",
+      rules_applied_at_ingest: rulesMatchedCount,
       period: minDate && maxDate ? `${minDate} – ${maxDate}` : reportName || "Loaded Statements",
       generated: new Date().toISOString().slice(0, 10),
-      verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"})`,
+      verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"}, ${merchantRules.length} Config rules)`,
       itemized_coverage_pct: 100,
       report_path: analysesDir ? path.join(analysesDir, "Household_Financial_Summary.md") : "",
       is_demo: false,

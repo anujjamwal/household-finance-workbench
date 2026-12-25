@@ -3258,8 +3258,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path3) {
-      let input = path3;
+    function removeDotSegments(path4) {
+      let input = path4;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -3333,11 +3333,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path3) {
-      if (path3 === "" || path3[0] === "/") {
-        return removeDotSegments(path3);
+    function removeDotSegmentsRelative(path4) {
+      if (path4 === "" || path4[0] === "/") {
+        return removeDotSegments(path4);
       }
-      const segments = path3.split("/");
+      const segments = path4.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -3700,8 +3700,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path3 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path3 && path3 !== "/" ? path3 : void 0;
+        const path4 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path4 && path4 !== "/" ? path4 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -7238,12 +7238,12 @@ var require_dist = __commonJS({
         throw new Error(`Unknown format "${name}"`);
       return f;
     };
-    function addFormats(ajv, list, fs3, exportName) {
+    function addFormats(ajv, list, fs4, exportName) {
       var _a;
       var _b;
       (_a = (_b = ajv.opts.code).formats) !== null && _a !== void 0 ? _a : _b.formats = (0, codegen_1._)`require("ajv-formats/dist/formats").${exportName}`;
       for (const f of list)
-        ajv.addFormat(f, fs3[f]);
+        ajv.addFormat(f, fs4[f]);
     }
     module2.exports = exports2 = formatsPlugin;
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -7257,8 +7257,8 @@ __export(server_exports, {
   validateRulePattern: () => validateRulePattern
 });
 module.exports = __toCommonJS(server_exports);
-var import_node_fs2 = __toESM(require("node:fs"), 1);
-var import_node_path2 = __toESM(require("node:path"), 1);
+var import_node_fs3 = __toESM(require("node:fs"), 1);
+var import_node_path3 = __toESM(require("node:path"), 1);
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -7738,8 +7738,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path3, errorMaps, issueData } = params;
-  const fullPath = [...path3, ...issueData.path || []];
+  const { data, path: path4, errorMaps, issueData } = params;
+  const fullPath = [...path4, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -7855,11 +7855,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path3, key) {
+  constructor(parent, value, path4, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path3;
+    this._path = path4;
     this._key = key;
   }
   get path() {
@@ -11497,10 +11497,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path3) {
-  if (!path3)
+function getElementAtPath(obj, path4) {
+  if (!path4)
     return obj;
-  return path3.reduce((acc, key) => acc?.[key], obj);
+  return path4.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -11820,11 +11820,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path3, issues) {
+function prefixIssues(path4, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path3);
+    iss.path.unshift(path4);
     return iss;
   });
 }
@@ -15237,11 +15237,11 @@ function normalizeObjectSchema(schema) {
   }
   return void 0;
 }
-function getDotPath(path3) {
-  if (path3.length === 0) {
+function getDotPath(path4) {
+  if (path4.length === 0) {
     return "object root";
   }
-  return path3.reduce((acc, seg, index) => {
+  return path4.reduce((acc, seg, index) => {
     if (index === 0) {
       return String(seg);
     }
@@ -21919,10 +21919,517 @@ var GENERIC_CANCEL_META = [
   { pattern: /ANNUAL FEE/i, url: "", method: "Call the number on the back of your card to request a retention offer, fee waiver, or downgrade to a $0-fee card." }
 ];
 
-// src/ingest.ts
-var import_node_crypto = __toESM(require("node:crypto"), 1);
+// src/config_store.ts
 var import_node_fs = __toESM(require("node:fs"), 1);
 var import_node_path = __toESM(require("node:path"), 1);
+function slugifyId(input) {
+  return (input || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "item";
+}
+function normalizeTagList(tags) {
+  const arr = Array.isArray(tags) ? tags : typeof tags === "string" ? tags.split(",") : [];
+  const out = /* @__PURE__ */ new Set();
+  for (const raw of arr) {
+    const clean = String(raw || "").trim().replace(/^#+/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+    if (clean) out.add(clean);
+  }
+  return [...out].sort();
+}
+function formatSublevelFullName(parentName, subName) {
+  const p = parentName.trim();
+  const s = subName.trim();
+  if (!s) return p;
+  if (s.toLowerCase() === p.toLowerCase() || s.startsWith(`${p} \u2014 `) || s.startsWith(`${p} - `)) return s;
+  return `${p} \u2014 ${s}`;
+}
+var DEFAULT_CATEGORY_TAXONOMY = [
+  {
+    id: "housing",
+    name: "Housing",
+    tier: "1. Core Household Living",
+    icon: "\u{1F3E0}",
+    color: "#3b82f6",
+    tags: ["housing"],
+    sublevels: [
+      {
+        id: "housing-mortgage",
+        name: "Mortgage, Rent & HOA",
+        full_name: "Housing \u2014 Mortgage, Rent & HOA",
+        tags: ["housing-mortgage"],
+        aliases: ["Mortgage", "Rent", "HOA"]
+      }
+    ]
+  },
+  {
+    id: "kids",
+    name: "Kids & Childcare",
+    tier: "1. Core Household Living",
+    icon: "\u{1F476}",
+    color: "#ec4899",
+    tags: ["kids"],
+    sublevels: [
+      {
+        id: "kids-childcare",
+        name: "Childcare & Kids Activities",
+        full_name: "Childcare & Kids Activities",
+        tags: ["childcare"]
+      }
+    ]
+  },
+  {
+    id: "dining",
+    name: "Dining",
+    tier: "1. Core Household Living",
+    icon: "\u{1F37D}\uFE0F",
+    color: "#f97316",
+    tags: ["dining"],
+    sublevels: [
+      {
+        id: "dining-restaurants",
+        name: "Restaurants & Dining",
+        full_name: "Dining \u2014 Restaurants & Dining",
+        tags: ["restaurant"],
+        aliases: [
+          "Restaurants & Dining",
+          "Coffee, Cafes & Bakeries",
+          "Dining \u2014 Restaurants, Cafes & Bakeries",
+          "Restaurant and Dining"
+        ]
+      },
+      {
+        id: "dining-delivery",
+        name: "Food Delivery",
+        full_name: "Dining \u2014 Food Delivery",
+        tags: ["food-delivery"],
+        aliases: ["Food Delivery (Grubhub & Uber Eats)", "Food Delivery"]
+      }
+    ]
+  },
+  {
+    id: "groceries",
+    name: "Groceries & Markets",
+    tier: "1. Core Household Living",
+    icon: "\u{1F6D2}",
+    color: "#10b981",
+    tags: ["groceries"],
+    sublevels: [
+      {
+        id: "groceries-supermarkets",
+        name: "Groceries & Supermarkets",
+        full_name: "Groceries & Supermarkets",
+        tags: ["supermarket"]
+      }
+    ]
+  },
+  {
+    id: "travel",
+    name: "Travel",
+    tier: "1. Core Household Living",
+    icon: "\u2708\uFE0F",
+    color: "#06b6d4",
+    tags: ["travel"],
+    sublevels: [
+      {
+        id: "travel-airfare",
+        name: "Airfare & Airlines",
+        full_name: "Travel \u2014 Airfare & Airlines",
+        tags: ["airfare"]
+      },
+      {
+        id: "travel-hotels",
+        name: "Hotels, Resorts & Lodging",
+        full_name: "Travel \u2014 Hotels, Resorts & Lodging",
+        tags: ["hotel-lodging"]
+      },
+      {
+        id: "travel-rental-rail",
+        name: "Rental Cars, Rail & Visitor Insurance",
+        full_name: "Travel \u2014 Rental Cars, Rail & Visitor Insurance",
+        tags: ["travel-transit-ins"]
+      },
+      {
+        id: "travel-in-trip",
+        name: "In-Trip Dining, Groceries & Local",
+        full_name: "Travel \u2014 In-Trip Dining, Groceries & Local",
+        tags: ["travel-trip"]
+      }
+    ]
+  },
+  {
+    id: "transportation",
+    name: "Transportation",
+    tier: "1. Core Household Living",
+    icon: "\u{1F697}",
+    color: "#64748b",
+    tags: ["transportation"],
+    sublevels: [
+      {
+        id: "transport-auto",
+        name: "Auto Loans, Gas & Parking",
+        full_name: "Transportation \u2014 Auto Loans, Gas & Parking",
+        tags: ["auto-gas"]
+      },
+      {
+        id: "transport-rideshare",
+        name: "Uber, Rideshare & Transit",
+        full_name: "Transportation \u2014 Uber, Rideshare & Transit",
+        tags: ["uber-rideshare"]
+      }
+    ]
+  },
+  {
+    id: "retail",
+    name: "Retail, Amazon & Home",
+    tier: "1. Core Household Living",
+    icon: "\u{1F4E6}",
+    color: "#8b5cf6",
+    tags: ["retail-amazon"],
+    sublevels: [
+      {
+        id: "retail-general",
+        name: "Retail, Amazon & Personal Care",
+        full_name: "Retail, Amazon & Personal Care",
+        tags: ["shopping"]
+      }
+    ]
+  },
+  {
+    id: "clothes",
+    name: "Clothes & Apparel",
+    tier: "1. Core Household Living",
+    icon: "\u{1F455}",
+    color: "#d946ef",
+    tags: ["clothes-apparel"],
+    sublevels: [
+      {
+        id: "clothes-apparel",
+        name: "Clothes, Shoes & Apparel",
+        full_name: "Clothes, Shoes & Apparel",
+        tags: ["apparel"]
+      }
+    ]
+  },
+  {
+    id: "utilities",
+    name: "Utilities & Storage",
+    tier: "1. Core Household Living",
+    icon: "\u26A1",
+    color: "#eab308",
+    tags: ["utilities"],
+    sublevels: [
+      {
+        id: "utilities-telecom",
+        name: "Utilities, Telecom & Storage",
+        full_name: "Utilities, Telecom & Storage",
+        tags: ["telecom"]
+      }
+    ]
+  },
+  {
+    id: "insurance",
+    name: "Insurance",
+    tier: "1. Core Household Living",
+    icon: "\u{1F6E1}\uFE0F",
+    color: "#0ea5e9",
+    tags: ["insurance"],
+    sublevels: [
+      {
+        id: "insurance-policies",
+        name: "Insurance (Home, Auto & Umbrella)",
+        full_name: "Insurance (Home, Auto & Umbrella)",
+        tags: ["policies"]
+      }
+    ]
+  },
+  {
+    id: "subscriptions",
+    name: "Subscriptions & Fees",
+    tier: "1. Core Household Living",
+    icon: "\u{1F501}",
+    color: "#6366f1",
+    tags: ["subscription"],
+    sublevels: [
+      {
+        id: "subscriptions-media",
+        name: "Subscriptions, Media, AI Tools & Card Fees",
+        full_name: "Subscriptions, Media, AI Tools & Card Fees",
+        tags: ["recurring"]
+      }
+    ]
+  },
+  {
+    id: "electronics",
+    name: "Electronics & Tech",
+    tier: "1. Core Household Living",
+    icon: "\u{1F4BB}",
+    color: "#14b8a6",
+    tags: ["electronics"],
+    sublevels: [
+      {
+        id: "electronics-hardware",
+        name: "Electronics & Tech Hardware",
+        full_name: "Electronics & Tech Hardware",
+        tags: ["tech"]
+      }
+    ]
+  },
+  {
+    id: "healthcare",
+    name: "Healthcare & Pharmacy",
+    tier: "1. Core Household Living",
+    icon: "\u{1FA7A}",
+    color: "#ef4444",
+    tags: ["healthcare"],
+    sublevels: [
+      {
+        id: "healthcare-wellness",
+        name: "Healthcare, Pharmacy & Wellness",
+        full_name: "Healthcare, Pharmacy & Wellness",
+        tags: ["medical"]
+      }
+    ]
+  },
+  {
+    id: "entertainment",
+    name: "Entertainment & Rec",
+    tier: "1. Core Household Living",
+    icon: "\u{1F39F}\uFE0F",
+    color: "#22c55e",
+    tags: ["entertainment"],
+    sublevels: [
+      {
+        id: "entertainment-rec",
+        name: "Entertainment & Recreation",
+        full_name: "Entertainment & Recreation",
+        tags: ["recreation"]
+      }
+    ]
+  },
+  {
+    id: "gifts",
+    name: "Gifts, Charity & Misc",
+    tier: "1. Core Household Living",
+    icon: "\u{1F381}",
+    color: "#a855f7",
+    tags: ["gifts-misc"],
+    sublevels: [
+      {
+        id: "gifts-misc",
+        name: "Gifts, Charity & Misc",
+        full_name: "Gifts, Charity & Misc",
+        tags: ["misc"]
+      }
+    ]
+  },
+  {
+    id: "capital-build",
+    name: "Home Build & Major Capital",
+    tier: "2. Custom Home Build & Major Capital",
+    icon: "\u{1F3D7}\uFE0F",
+    color: "#8b5cf6",
+    tags: ["capital"],
+    sublevels: [
+      {
+        id: "capital-home-build",
+        name: "Home Build, Remodel & Major Purchases",
+        full_name: "Home Build, Remodel & Major Purchases",
+        tags: ["home-build"]
+      }
+    ]
+  },
+  {
+    id: "business",
+    name: "Business & Side Venture",
+    tier: "3. Business & Side Venture",
+    icon: "\u{1F4BC}",
+    color: "#06b6d4",
+    tags: ["business"],
+    sublevels: [
+      {
+        id: "business-ops",
+        name: "Business Operations & Supplies",
+        full_name: "Business Operations & Supplies",
+        tags: ["llc"]
+      }
+    ]
+  },
+  {
+    id: "taxes-wealth",
+    name: "Taxes, Remittances & Wealth",
+    tier: "4. Taxes, Remittances & Wealth",
+    icon: "\u{1F3DB}\uFE0F",
+    color: "#f59e0b",
+    tags: ["taxes-wealth"],
+    sublevels: [
+      {
+        id: "taxes-fed-county",
+        name: "Federal & County Taxes",
+        full_name: "Federal & County Taxes",
+        tags: ["taxes"]
+      },
+      {
+        id: "remittances",
+        name: "International Remittances",
+        full_name: "International Remittances",
+        tags: ["remittance"]
+      },
+      {
+        id: "investments",
+        name: "Investments & Brokerage",
+        full_name: "Investments & Brokerage",
+        tags: ["investing"]
+      }
+    ]
+  }
+];
+function validateRulePattern(pattern, matchMode) {
+  const trimmed = pattern.trim();
+  if (!trimmed) return "Pattern cannot be empty.";
+  const isSlashRegex = /^\/.+\/[gimsuy]*$/.test(trimmed);
+  if (matchMode === "regex" || isSlashRegex) {
+    try {
+      if (isSlashRegex) {
+        const lastSlash = trimmed.lastIndexOf("/");
+        new RegExp(trimmed.slice(1, lastSlash), trimmed.slice(lastSlash + 1) || "i");
+      } else {
+        new RegExp(trimmed, "i");
+      }
+    } catch (err) {
+      return `Invalid regex pattern "${trimmed}": ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+  return null;
+}
+function matchesMerchantRule(rule, rawMerchant, unmaskedMerchant) {
+  const pat = (rule.pattern || "").trim();
+  if (!pat) return false;
+  const isSlashRegex = /^\/.+\/[gimsuy]*$/.test(pat);
+  if (rule.match_mode === "regex" || isSlashRegex) {
+    try {
+      let rx;
+      if (isSlashRegex) {
+        const lastSlash = pat.lastIndexOf("/");
+        const body = pat.slice(1, lastSlash);
+        const flags = pat.slice(lastSlash + 1) || "i";
+        rx = new RegExp(body, flags.includes("i") ? flags : flags + "i");
+      } else {
+        rx = new RegExp(pat, "i");
+      }
+      return rx.test(rawMerchant) || rx.test(unmaskedMerchant);
+    } catch {
+      return false;
+    }
+  }
+  const upPat = pat.toUpperCase();
+  return rawMerchant.toUpperCase().includes(upPat) || unmaskedMerchant.toUpperCase().includes(upPat);
+}
+function buildCategoryLookup(groups) {
+  const aliasMap = /* @__PURE__ */ new Map();
+  const tagMap = /* @__PURE__ */ new Map();
+  const tierMap = /* @__PURE__ */ new Map();
+  const groupMap = /* @__PURE__ */ new Map();
+  const allNames = /* @__PURE__ */ new Set();
+  for (const g of groups) {
+    const parentTags = normalizeTagList(g.tags);
+    if (g.sublevels.length === 0) {
+      allNames.add(g.name);
+      aliasMap.set(g.name.toLowerCase(), g.name);
+      tagMap.set(g.name.toLowerCase(), parentTags);
+      tierMap.set(g.name.toLowerCase(), g.tier);
+      groupMap.set(g.name.toLowerCase(), { group: g });
+    } else {
+      aliasMap.set(g.name.toLowerCase(), g.sublevels[0].full_name);
+      for (const s of g.sublevels) {
+        const full = s.full_name || formatSublevelFullName(g.name, s.name);
+        const mergedTags = normalizeTagList([...parentTags, ...s.tags || []]);
+        allNames.add(full);
+        aliasMap.set(full.toLowerCase(), full);
+        aliasMap.set(s.name.toLowerCase(), full);
+        for (const al of s.aliases || []) {
+          if (al) aliasMap.set(al.trim().toLowerCase(), full);
+        }
+        tagMap.set(full.toLowerCase(), mergedTags);
+        tierMap.set(full.toLowerCase(), g.tier);
+        groupMap.set(full.toLowerCase(), { group: g, sublevel: s });
+      }
+    }
+  }
+  return {
+    normalizeCategory(rawCat) {
+      const c = (rawCat || "").trim();
+      if (!c) return c;
+      return aliasMap.get(c.toLowerCase()) || c;
+    },
+    getTagsForCategory(cat) {
+      const norm = aliasMap.get((cat || "").trim().toLowerCase()) || (cat || "").trim();
+      return tagMap.get(norm.toLowerCase()) || [];
+    },
+    getTierForCategory(cat) {
+      const norm = aliasMap.get((cat || "").trim().toLowerCase()) || (cat || "").trim();
+      return tierMap.get(norm.toLowerCase());
+    },
+    getGroupForCategory(cat) {
+      const norm = aliasMap.get((cat || "").trim().toLowerCase()) || (cat || "").trim();
+      return groupMap.get(norm.toLowerCase());
+    },
+    allCategoryNames: [...allNames].sort()
+  };
+}
+function loadCategoriesConfig(configDir) {
+  if (configDir) {
+    const filePath = import_node_path.default.join(configDir, "categories.json");
+    try {
+      if (import_node_fs.default.existsSync(filePath)) {
+        const parsed = JSON.parse(import_node_fs.default.readFileSync(filePath, "utf8"));
+        const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.categories) ? parsed.categories : null;
+        if (list && list.length > 0) return list;
+      }
+    } catch (e) {
+      console.error("Failed to read Config/categories.json:", e);
+    }
+  }
+  return JSON.parse(JSON.stringify(DEFAULT_CATEGORY_TAXONOMY));
+}
+function saveCategoriesConfig(configDir, categories) {
+  if (!configDir) return "";
+  import_node_fs.default.mkdirSync(configDir, { recursive: true });
+  const filePath = import_node_path.default.join(configDir, "categories.json");
+  import_node_fs.default.writeFileSync(
+    filePath,
+    JSON.stringify({ schema_version: 1, updated_at: (/* @__PURE__ */ new Date()).toISOString(), categories }, null, 2),
+    "utf8"
+  );
+  return filePath;
+}
+function loadMerchantRulesConfig(configDir) {
+  if (!configDir) return null;
+  const filePath = import_node_path.default.join(configDir, "merchant_rules.json");
+  try {
+    if (import_node_fs.default.existsSync(filePath)) {
+      const parsed = JSON.parse(import_node_fs.default.readFileSync(filePath, "utf8"));
+      const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.rules) ? parsed.rules : null;
+      if (list) return list;
+    }
+  } catch (e) {
+    console.error("Failed to read Config/merchant_rules.json:", e);
+  }
+  return null;
+}
+function saveMerchantRulesConfig(configDir, rules) {
+  if (!configDir) return "";
+  import_node_fs.default.mkdirSync(configDir, { recursive: true });
+  const filePath = import_node_path.default.join(configDir, "merchant_rules.json");
+  import_node_fs.default.writeFileSync(
+    filePath,
+    JSON.stringify({ schema_version: 1, updated_at: (/* @__PURE__ */ new Date()).toISOString(), rules }, null, 2),
+    "utf8"
+  );
+  return filePath;
+}
+
+// src/ingest.ts
+var import_node_crypto = __toESM(require("node:crypto"), 1);
+var import_node_fs2 = __toESM(require("node:fs"), 1);
+var import_node_path2 = __toESM(require("node:path"), 1);
 function computeStableTxId(input) {
   const cents = Math.round((Number(input.amount) || 0) * 100);
   const key = [
@@ -21995,12 +22502,12 @@ function parseAmount(raw) {
 }
 function findCsvFiles(dir) {
   const out = [];
-  if (!dir || !import_node_fs.default.existsSync(dir)) return out;
+  if (!dir || !import_node_fs2.default.existsSync(dir)) return out;
   const walk = (d, depth) => {
     if (depth > 3) return;
-    for (const ent of import_node_fs.default.readdirSync(d, { withFileTypes: true })) {
+    for (const ent of import_node_fs2.default.readdirSync(d, { withFileTypes: true })) {
       if (ent.name.startsWith(".")) continue;
-      const full = import_node_path.default.join(d, ent.name);
+      const full = import_node_path2.default.join(d, ent.name);
       if (ent.isDirectory()) walk(full, depth + 1);
       else if (ent.isFile() && ent.name.toLowerCase().endsWith(".csv")) out.push(full);
     }
@@ -22009,7 +22516,7 @@ function findCsvFiles(dir) {
   return out.sort();
 }
 var INTERNAL_CC_PAYMENT_RX = /(AUTOPAY PAYMENT\s*-\s*THANK YOU|MOBILE PAYMENT\s*-\s*THANK YOU|ONLINE PAYMENT\s*-\s*THANK YOU|PAYMENT\s*-\s*THANK YOU|AUTOMATIC PAYMENT\s*-\s*THANK|PAYMENT THANK YOU|AMEX EPAYMENT|AMERICAN EXPRESS ACH PMT|APPLECARD GSBANK PAYMENT|HSBC BANK USA.*CARD|ONLINE TRANSFER TO|ONLINE TRANSFER FROM|INTERNET TRANSFER)/i;
-function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], reportName) {
+function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], reportName, configDir) {
   const files = findCsvFiles(statementsDir);
   if (files.length === 0) {
     throw new Error(`No .csv files found in "${statementsDir}". Export CSV statements from your bank or credit cards into that folder and reprocess.`);
@@ -22017,20 +22524,24 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], r
   const dedup = /* @__PURE__ */ new Set();
   const occCounts = /* @__PURE__ */ new Map();
   const txns = [];
+  const categoriesConfig = loadCategoriesConfig(configDir || "");
+  const catLookup = buildCategoryLookup(categoriesConfig);
+  const merchantRules = loadMerchantRulesConfig(configDir || "") || [];
+  let rulesMatchedCount = 0;
   let localizedOverrides = {};
   if (analysesDir) {
-    const ovFile = import_node_path.default.join(analysesDir, "transaction_overrides.json");
+    const ovFile = import_node_path2.default.join(analysesDir, "transaction_overrides.json");
     try {
-      if (import_node_fs.default.existsSync(ovFile)) {
-        const parsed = JSON.parse(import_node_fs.default.readFileSync(ovFile, "utf8"));
+      if (import_node_fs2.default.existsSync(ovFile)) {
+        const parsed = JSON.parse(import_node_fs2.default.readFileSync(ovFile, "utf8"));
         localizedOverrides = parsed?.overrides || parsed || {};
       }
     } catch {
     }
   }
   for (const filePath of files) {
-    const baseName = import_node_path.default.basename(filePath);
-    const content = import_node_fs.default.readFileSync(filePath, "utf8");
+    const baseName = import_node_path2.default.basename(filePath);
+    const content = import_node_fs2.default.readFileSync(filePath, "utf8");
     const rows = parseCSV(content);
     if (rows.length < 2) continue;
     const header = rows[0].map((h) => h.trim());
@@ -22179,7 +22690,43 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], r
         uber_zip: uberZip || void 0,
         passenger: passenger || void 0
       });
+      let tier = cls.tier;
+      let category = catLookup.normalizeCategory(cls.category);
+      let unmaskedName = cls.unmasked_merchant;
+      let clsSource = cls.classification_source;
+      let confidence = cls.confidence;
+      const tagSet = new Set(cls.tags);
+      for (const r3 of merchantRules) {
+        if (matchesMerchantRule(r3, merchant, cls.unmasked_merchant)) {
+          if (r3.canonical_name) unmaskedName = r3.canonical_name;
+          if (r3.tier) tier = r3.tier;
+          if (r3.category) {
+            category = catLookup.normalizeCategory(r3.category);
+            if (!r3.tier) tier = catLookup.getTierForCategory(category) || tier;
+            clsSource = "rule";
+            confidence = "high";
+            tagSet.delete("needs-llm-review");
+          }
+          for (const rt of normalizeTagList(r3.tags)) tagSet.add(rt);
+          rulesMatchedCount += 1;
+          break;
+        }
+      }
+      for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
       const existingOv = localizedOverrides[stableId];
+      if (existingOv?.category) {
+        category = catLookup.normalizeCategory(existingOv.category);
+        tier = existingOv.tier || catLookup.getTierForCategory(category) || tier;
+        clsSource = existingOv.source || "manual";
+        confidence = "high";
+        tagSet.delete("needs-llm-review");
+        for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
+      } else if (existingOv?.tier) {
+        tier = existingOv.tier;
+      }
+      if (existingOv?.tags?.length) {
+        for (const lt of normalizeTagList(existingOv.tags)) tagSet.add(lt);
+      }
       txns.push({
         id: stableId,
         ...refId ? { ref_id: refId } : {},
@@ -22189,20 +22736,20 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], r
         source,
         who,
         merchant,
-        unmasked_merchant: cls.unmasked_merchant,
+        unmasked_merchant: existingOv?.canonical_merchant || unmaskedName,
         ...amexCat ? { amex_category: amexCat } : {},
         ...passenger ? { passenger } : {},
         ...uberZip ? { uber_zip: uberZip } : {},
         ...foreignSpend ? { foreign_spend: foreignSpend } : {},
         ...cityState ? { city_state: cityState } : {},
-        tags: cls.tags,
-        tier: existingOv?.tier || cls.tier,
-        category: existingOv?.category || cls.category,
-        subcategory: amexCat || appleCat || cls.category,
+        tags: [...tagSet].sort(),
+        tier,
+        category,
+        subcategory: amexCat || appleCat || category,
         amount,
         flow,
-        classification_source: existingOv?.category ? existingOv.source || "manual" : cls.classification_source,
-        confidence: existingOv?.category ? "high" : cls.confidence,
+        classification_source: clsSource,
+        confidence,
         ...existingOv?.notes ? { notes: existingOv.notes } : {},
         ...existingOv ? { user_override: { ...existingOv } } : {}
       });
@@ -22350,13 +22897,15 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], r
     meta: {
       household: "Household Finance Workbench",
       report_name: reportName || "",
+      config_dir: configDir || "",
+      rules_applied_at_ingest: rulesMatchedCount,
       period: minDate && maxDate ? `${minDate} \u2013 ${maxDate}` : reportName || "Loaded Statements",
       generated: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
-      verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"})`,
+      verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"}, ${merchantRules.length} Config rules)`,
       itemized_coverage_pct: 100,
-      report_path: analysesDir ? import_node_path.default.join(analysesDir, "Household_Financial_Summary.md") : "",
+      report_path: analysesDir ? import_node_path2.default.join(analysesDir, "Household_Financial_Summary.md") : "",
       is_demo: false,
-      files_processed: files.map((f) => import_node_path.default.basename(f))
+      files_processed: files.map((f) => import_node_path2.default.basename(f))
     },
     kpis: {
       external_inflows: externalInflows,
@@ -22389,8 +22938,8 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], r
     transactions: txns
   };
   if (analysesDir) {
-    import_node_fs.default.mkdirSync(analysesDir, { recursive: true });
-    import_node_fs.default.writeFileSync(import_node_path.default.join(analysesDir, "audit_dataset.json"), JSON.stringify(dataset, null, 2), "utf8");
+    import_node_fs2.default.mkdirSync(analysesDir, { recursive: true });
+    import_node_fs2.default.writeFileSync(import_node_path2.default.join(analysesDir, "audit_dataset.json"), JSON.stringify(dataset, null, 2), "utf8");
     const md = [
       `# ${reportName ? `${reportName} ` : ""}Household Financial Summary (${dataset.meta.period})`,
       ``,
@@ -22401,10 +22950,10 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], r
       `- **Subscriptions Auto-Detected:** ${subscriptions.length}`,
       `- **Trips Auto-Detected:** ${detectedTrips.length}`
     ].join("\n");
-    import_node_fs.default.writeFileSync(import_node_path.default.join(analysesDir, "Household_Financial_Summary.md"), md, "utf8");
+    import_node_fs2.default.writeFileSync(import_node_path2.default.join(analysesDir, "Household_Financial_Summary.md"), md, "utf8");
   }
   return {
-    files_processed: files.map((f) => import_node_path.default.basename(f)),
+    files_processed: files.map((f) => import_node_path2.default.basename(f)),
     total_transactions: txns.length,
     deterministic_count: detCount,
     unmapped_count: unmappedCount,
@@ -22427,25 +22976,25 @@ function resolveArg(flag, envKey, fallback) {
   if (process.env[envKey]) return process.env[envKey];
   return fallback;
 }
-var SCRIPT_DIR = typeof __dirname !== "undefined" ? __dirname : import_node_path2.default.dirname(process.argv[1] || ".");
+var SCRIPT_DIR = typeof __dirname !== "undefined" ? __dirname : import_node_path3.default.dirname(process.argv[1] || ".");
 var DEMO_DATA_PATH = resolveArg(
   "--demo_data",
   "HOUSEHOLD_FINANCE_DEMO_DATA",
-  import_node_path2.default.resolve(SCRIPT_DIR, "../data/demo_dataset.json")
+  import_node_path3.default.resolve(SCRIPT_DIR, "../data/demo_dataset.json")
 );
 var LEGACY_DATA_PATH = resolveArg("--data", "HOUSEHOLD_FINANCE_DATA", "");
 var HTML_PATH = resolveArg(
   "--html",
   "HOUSEHOLD_FINANCE_HTML",
-  import_node_path2.default.resolve(SCRIPT_DIR, "app.html")
+  import_node_path3.default.resolve(SCRIPT_DIR, "app.html")
 );
 var DATA_DIR = resolveArg(
   "--data_dir",
   "HOUSEHOLD_FINANCE_DATA_DIR",
-  import_node_path2.default.resolve(SCRIPT_DIR, "../data")
+  import_node_path3.default.resolve(SCRIPT_DIR, "../data")
 );
-var WORKSPACE_CONFIG_PATH = import_node_path2.default.join(DATA_DIR, "workspace_config.json");
-var OVERRIDES_PATH = import_node_path2.default.join(DATA_DIR, "user_overrides.json");
+var WORKSPACE_CONFIG_PATH = import_node_path3.default.join(DATA_DIR, "workspace_config.json");
+var OVERRIDES_PATH = import_node_path3.default.join(DATA_DIR, "user_overrides.json");
 var DEFAULT_DEMO_RULES = [
   {
     id: "R001",
@@ -22582,54 +23131,14 @@ function normalizeCategoryName(cat) {
 function isDiningCategory(cat) {
   return cat.startsWith("Dining") || cat === "Restaurants & Dining" || cat === "Coffee, Cafes & Bakeries" || cat.includes("Food Delivery");
 }
-function validateRulePattern(pattern, matchMode) {
-  const trimmed = pattern.trim();
-  if (!trimmed) return "Pattern cannot be empty.";
-  const isSlashRegex = /^\/.+\/[gimsuy]*$/.test(trimmed);
-  if (matchMode === "regex" || isSlashRegex) {
-    try {
-      if (isSlashRegex) {
-        const lastSlash = trimmed.lastIndexOf("/");
-        new RegExp(trimmed.slice(1, lastSlash), trimmed.slice(lastSlash + 1) || "i");
-      } else {
-        new RegExp(trimmed, "i");
-      }
-    } catch (err) {
-      return `Invalid regex pattern "${trimmed}": ${err instanceof Error ? err.message : String(err)}`;
-    }
-  }
-  return null;
-}
-function matchesMerchantRule(rule, rawMerchant, unmaskedMerchant) {
-  const pat = (rule.pattern || "").trim();
-  if (!pat) return false;
-  const isSlashRegex = /^\/.+\/[gimsuy]*$/.test(pat);
-  if (rule.match_mode === "regex" || isSlashRegex) {
-    try {
-      let rx;
-      if (isSlashRegex) {
-        const lastSlash = pat.lastIndexOf("/");
-        const body = pat.slice(1, lastSlash);
-        const flags = pat.slice(lastSlash + 1) || "i";
-        rx = new RegExp(body, flags.includes("i") ? flags : flags + "i");
-      } else {
-        rx = new RegExp(pat, "i");
-      }
-      return rx.test(rawMerchant) || rx.test(unmaskedMerchant);
-    } catch {
-      return false;
-    }
-  }
-  const upPat = pat.toUpperCase();
-  return rawMerchant.toUpperCase().includes(upPat) || unmaskedMerchant.toUpperCase().includes(upPat);
-}
 function loadWorkspaceConfig() {
   try {
-    if (import_node_fs2.default.existsSync(WORKSPACE_CONFIG_PATH)) {
-      const parsed = JSON.parse(import_node_fs2.default.readFileSync(WORKSPACE_CONFIG_PATH, "utf8"));
+    if (import_node_fs3.default.existsSync(WORKSPACE_CONFIG_PATH)) {
+      const parsed = JSON.parse(import_node_fs3.default.readFileSync(WORKSPACE_CONFIG_PATH, "utf8"));
       return {
         statements_dir: parsed.statements_dir ?? "",
         analyses_dir: parsed.analyses_dir ?? "",
+        config_dir: parsed.config_dir ?? "",
         active_report_name: parsed.active_report_name ?? "",
         statements_year: parsed.statements_year ?? "",
         custom_dataset_path: parsed.custom_dataset_path,
@@ -22646,10 +23155,11 @@ function loadWorkspaceConfig() {
   } catch (e) {
     console.error("Failed to read workspace_config.json:", e);
   }
-  if (LEGACY_DATA_PATH && import_node_fs2.default.existsSync(LEGACY_DATA_PATH)) {
+  if (LEGACY_DATA_PATH && import_node_fs3.default.existsSync(LEGACY_DATA_PATH)) {
     return {
       statements_dir: "",
-      analyses_dir: import_node_path2.default.dirname(LEGACY_DATA_PATH),
+      analyses_dir: import_node_path3.default.dirname(LEGACY_DATA_PATH),
+      config_dir: "",
       active_report_name: "",
       statements_year: "",
       custom_dataset_path: LEGACY_DATA_PATH,
@@ -22664,6 +23174,7 @@ function loadWorkspaceConfig() {
   return {
     statements_dir: "",
     analyses_dir: "",
+    config_dir: "",
     active_report_name: "",
     statements_year: "",
     home_city_keywords: ["SEATTLE", "BELLEVUE", "WA"],
@@ -22675,8 +23186,8 @@ function loadWorkspaceConfig() {
   };
 }
 function saveWorkspaceConfig(cfg) {
-  import_node_fs2.default.mkdirSync(DATA_DIR, { recursive: true });
-  import_node_fs2.default.writeFileSync(WORKSPACE_CONFIG_PATH, JSON.stringify(cfg, null, 2), "utf8");
+  import_node_fs3.default.mkdirSync(DATA_DIR, { recursive: true });
+  import_node_fs3.default.writeFileSync(WORKSPACE_CONFIG_PATH, JSON.stringify(cfg, null, 2), "utf8");
 }
 function sanitizeReportName(name) {
   return (name || "").trim().replace(/[\/\\]+/g, "-").replace(/\.\.+/g, "").replace(/[^a-zA-Z0-9._\-\s]/g, "").replace(/\s+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
@@ -22697,7 +23208,7 @@ function countMdFilesInDir(dir) {
   const ignore = /* @__PURE__ */ new Set(["readme.md", "license.md", "changelog.md"]);
   const scan = (d) => {
     try {
-      for (const ent of import_node_fs2.default.readdirSync(d, { withFileTypes: true })) {
+      for (const ent of import_node_fs3.default.readdirSync(d, { withFileTypes: true })) {
         if (ent.isFile() && !ent.name.startsWith(".") && /\.(md|markdown)$/i.test(ent.name) && !ignore.has(ent.name.toLowerCase())) {
           cnt++;
         }
@@ -22706,26 +23217,26 @@ function countMdFilesInDir(dir) {
     }
   };
   scan(dir);
-  const sub = import_node_path2.default.join(dir, "reports");
-  if (import_node_fs2.default.existsSync(sub)) scan(sub);
+  const sub = import_node_path3.default.join(dir, "reports");
+  if (import_node_fs3.default.existsSync(sub)) scan(sub);
   return cnt;
 }
 function discoverAvailableReports(analysesDir) {
-  if (!analysesDir || !import_node_fs2.default.existsSync(analysesDir)) return [];
+  if (!analysesDir || !import_node_fs3.default.existsSync(analysesDir)) return [];
   const found = [];
   try {
-    const entries = import_node_fs2.default.readdirSync(analysesDir, { withFileTypes: true });
+    const entries = import_node_fs3.default.readdirSync(analysesDir, { withFileTypes: true });
     for (const ent of entries) {
       if (!ent.isDirectory() || ent.name.startsWith(".") || IGNORED_ANALYSES_SUBDIRS.has(ent.name.toLowerCase())) continue;
-      const fullDir = import_node_path2.default.join(analysesDir, ent.name);
-      const dsPath = import_node_path2.default.join(fullDir, "audit_dataset.json");
-      const ovPath = import_node_path2.default.join(fullDir, "transaction_overrides.json");
-      const hasDs = import_node_fs2.default.existsSync(dsPath);
+      const fullDir = import_node_path3.default.join(analysesDir, ent.name);
+      const dsPath = import_node_path3.default.join(fullDir, "audit_dataset.json");
+      const ovPath = import_node_path3.default.join(fullDir, "transaction_overrides.json");
+      const hasDs = import_node_fs3.default.existsSync(dsPath);
       const mdCount = countMdFilesInDir(fullDir);
-      if (!hasDs && !import_node_fs2.default.existsSync(ovPath) && mdCount === 0) continue;
+      if (!hasDs && !import_node_fs3.default.existsSync(ovPath) && mdCount === 0) continue;
       let mtimeMs = 0;
       try {
-        mtimeMs = hasDs ? import_node_fs2.default.statSync(dsPath).mtimeMs : import_node_fs2.default.statSync(fullDir).mtimeMs;
+        mtimeMs = hasDs ? import_node_fs3.default.statSync(dsPath).mtimeMs : import_node_fs3.default.statSync(fullDir).mtimeMs;
       } catch {
       }
       found.push({
@@ -22746,17 +23257,17 @@ function discoverAvailableReports(analysesDir) {
     if (a.updated_at !== b.updated_at) return b.updated_at.localeCompare(a.updated_at);
     return b.name.localeCompare(a.name);
   });
-  const rootHasDs = import_node_fs2.default.existsSync(import_node_path2.default.join(analysesDir, "audit_dataset.json"));
+  const rootHasDs = import_node_fs3.default.existsSync(import_node_path3.default.join(analysesDir, "audit_dataset.json"));
   const rootMdCount = countMdFilesInDir(analysesDir);
   if (rootHasDs || rootMdCount > 0) {
     let mtimeMs = 0;
     try {
-      mtimeMs = rootHasDs ? import_node_fs2.default.statSync(import_node_path2.default.join(analysesDir, "audit_dataset.json")).mtimeMs : import_node_fs2.default.statSync(analysesDir).mtimeMs;
+      mtimeMs = rootHasDs ? import_node_fs3.default.statSync(import_node_path3.default.join(analysesDir, "audit_dataset.json")).mtimeMs : import_node_fs3.default.statSync(analysesDir).mtimeMs;
     } catch {
     }
     found.push({
       name: "__root__",
-      label: `${import_node_path2.default.basename(analysesDir)} (Root)`,
+      label: `${import_node_path3.default.basename(analysesDir)} (Root)`,
       dir: analysesDir,
       has_dataset: rootHasDs,
       report_files_count: rootMdCount,
@@ -22767,13 +23278,13 @@ function discoverAvailableReports(analysesDir) {
   return found;
 }
 function discoverStatementYears(statementsDir) {
-  if (!statementsDir || !import_node_fs2.default.existsSync(statementsDir)) return [];
+  if (!statementsDir || !import_node_fs3.default.existsSync(statementsDir)) return [];
   const years = [];
   try {
-    for (const ent of import_node_fs2.default.readdirSync(statementsDir, { withFileTypes: true })) {
+    for (const ent of import_node_fs3.default.readdirSync(statementsDir, { withFileTypes: true })) {
       if (!ent.isDirectory() || ent.name.startsWith(".")) continue;
-      const subDir = import_node_path2.default.join(statementsDir, ent.name);
-      const hasCsv = import_node_fs2.default.readdirSync(subDir).some((f) => f.toLowerCase().endsWith(".csv"));
+      const subDir = import_node_path3.default.join(statementsDir, ent.name);
+      const hasCsv = import_node_fs3.default.readdirSync(subDir).some((f) => f.toLowerCase().endsWith(".csv"));
       if (hasCsv || /^\d{4}/.test(ent.name)) years.push(ent.name);
     }
   } catch {
@@ -22792,13 +23303,23 @@ function resolveEffectiveDirs(cfg) {
   if (cfg.analyses_dir && effective_report_name && effective_report_name !== "__root__") {
     const safe = sanitizeReportName(effective_report_name);
     if (safe) {
-      effective_analyses_dir = import_node_path2.default.join(cfg.analyses_dir, safe);
+      effective_analyses_dir = import_node_path3.default.join(cfg.analyses_dir, safe);
       effective_report_name = safe;
+    }
+  }
+  let effective_config_dir = "";
+  if (!cfg.use_demo_data) {
+    if (cfg.config_dir && cfg.config_dir.trim()) {
+      effective_config_dir = cfg.config_dir.trim();
+    } else if (cfg.analyses_dir) {
+      effective_config_dir = import_node_path3.default.join(import_node_path3.default.dirname(cfg.analyses_dir), "Config");
+    } else if (cfg.statements_dir) {
+      effective_config_dir = import_node_path3.default.join(import_node_path3.default.dirname(cfg.statements_dir), "Config");
     }
   }
   let effective_statements_dir = cfg.statements_dir || "";
   let effective_statements_year = (cfg.statements_year || "").trim();
-  if (cfg.statements_dir && import_node_fs2.default.existsSync(cfg.statements_dir)) {
+  if (cfg.statements_dir && import_node_fs3.default.existsSync(cfg.statements_dir)) {
     const candidates = [];
     if (effective_statements_year && effective_statements_year !== "__root__") candidates.push(effective_statements_year);
     if (effective_report_name && effective_report_name !== "__root__") {
@@ -22808,18 +23329,18 @@ function resolveEffectiveDirs(cfg) {
     }
     let matchedYear = "";
     for (const cand of candidates) {
-      const sub = import_node_path2.default.join(cfg.statements_dir, cand);
-      if (import_node_fs2.default.existsSync(sub) && import_node_fs2.default.statSync(sub).isDirectory()) {
+      const sub = import_node_path3.default.join(cfg.statements_dir, cand);
+      if (import_node_fs3.default.existsSync(sub) && import_node_fs3.default.statSync(sub).isDirectory()) {
         effective_statements_dir = sub;
         matchedYear = cand;
         break;
       }
     }
     if (!matchedYear && effective_statements_year !== "__root__" && available_statement_years.length > 0) {
-      const rootHasCsv = import_node_fs2.default.readdirSync(cfg.statements_dir).some((f) => f.toLowerCase().endsWith(".csv"));
+      const rootHasCsv = import_node_fs3.default.readdirSync(cfg.statements_dir).some((f) => f.toLowerCase().endsWith(".csv"));
       if (!rootHasCsv) {
         matchedYear = available_statement_years[0];
-        effective_statements_dir = import_node_path2.default.join(cfg.statements_dir, matchedYear);
+        effective_statements_dir = import_node_path3.default.join(cfg.statements_dir, matchedYear);
       }
     }
     effective_statements_year = matchedYear;
@@ -22830,21 +23351,50 @@ function resolveEffectiveDirs(cfg) {
     effective_report_name,
     effective_analyses_dir,
     effective_statements_dir,
-    effective_statements_year
+    effective_statements_year,
+    effective_config_dir
   };
+}
+function loadEffectiveConfig(cfg, ov) {
+  const eff = resolveEffectiveDirs(cfg);
+  const configDir = eff.effective_config_dir;
+  if (!configDir) {
+    return {
+      configDir: "",
+      categories: loadCategoriesConfig(""),
+      rules: ov.merchant_rules
+    };
+  }
+  const categories = loadCategoriesConfig(configDir);
+  const catFile = import_node_path3.default.join(configDir, "categories.json");
+  if (!import_node_fs3.default.existsSync(catFile)) {
+    try {
+      saveCategoriesConfig(configDir, categories);
+    } catch {
+    }
+  }
+  let rules = loadMerchantRulesConfig(configDir);
+  if (rules === null) {
+    rules = [...ov.merchant_rules];
+    try {
+      saveMerchantRulesConfig(configDir, rules);
+    } catch {
+    }
+  }
+  return { configDir, categories, rules };
 }
 function resolveActiveDatasetPath(cfg) {
   if (!cfg.use_demo_data) {
     const eff = resolveEffectiveDirs(cfg);
     if (eff.effective_analyses_dir) {
-      const processed = import_node_path2.default.join(eff.effective_analyses_dir, "audit_dataset.json");
-      if (import_node_fs2.default.existsSync(processed)) return { datasetPath: processed, isDemo: false };
+      const processed = import_node_path3.default.join(eff.effective_analyses_dir, "audit_dataset.json");
+      if (import_node_fs3.default.existsSync(processed)) return { datasetPath: processed, isDemo: false };
     }
     if (cfg.analyses_dir) {
-      const rootProcessed = import_node_path2.default.join(cfg.analyses_dir, "audit_dataset.json");
-      if (import_node_fs2.default.existsSync(rootProcessed)) return { datasetPath: rootProcessed, isDemo: false };
+      const rootProcessed = import_node_path3.default.join(cfg.analyses_dir, "audit_dataset.json");
+      if (import_node_fs3.default.existsSync(rootProcessed)) return { datasetPath: rootProcessed, isDemo: false };
     }
-    if (cfg.custom_dataset_path && import_node_fs2.default.existsSync(cfg.custom_dataset_path)) {
+    if (cfg.custom_dataset_path && import_node_fs3.default.existsSync(cfg.custom_dataset_path)) {
       return { datasetPath: cfg.custom_dataset_path, isDemo: false };
     }
   }
@@ -22867,20 +23417,20 @@ function inferReportType(relPath, title) {
   return "Analyses Report";
 }
 function loadReportsFromAnalysesDir(analysesDir) {
-  if (!analysesDir || !import_node_fs2.default.existsSync(analysesDir)) return [];
+  if (!analysesDir || !import_node_fs3.default.existsSync(analysesDir)) return [];
   const ignoredNames = /* @__PURE__ */ new Set(["readme.md", "license.md", "changelog.md", "contributing.md"]);
   const candidates = [];
   const scanOneDir = (dir, prefix) => {
     try {
-      const entries = import_node_fs2.default.readdirSync(dir, { withFileTypes: true });
+      const entries = import_node_fs3.default.readdirSync(dir, { withFileTypes: true });
       for (const ent of entries) {
         if (!ent.isFile()) continue;
         if (ent.name.startsWith(".")) continue;
         if (!/\.(md|markdown)$/i.test(ent.name)) continue;
         if (ignoredNames.has(ent.name.toLowerCase())) continue;
-        const fullPath = import_node_path2.default.join(dir, ent.name);
+        const fullPath = import_node_path3.default.join(dir, ent.name);
         try {
-          const st = import_node_fs2.default.statSync(fullPath);
+          const st = import_node_fs3.default.statSync(fullPath);
           if (st.size > 2e6) continue;
           candidates.push({
             fullPath,
@@ -22895,15 +23445,15 @@ function loadReportsFromAnalysesDir(analysesDir) {
     }
   };
   scanOneDir(analysesDir, "");
-  const subReportsDir = import_node_path2.default.join(analysesDir, "reports");
-  if (import_node_fs2.default.existsSync(subReportsDir)) {
+  const subReportsDir = import_node_path3.default.join(analysesDir, "reports");
+  if (import_node_fs3.default.existsSync(subReportsDir)) {
     scanOneDir(subReportsDir, "reports");
   }
   candidates.sort((a, b) => b.mtimeMs - a.mtimeMs || a.relPath.localeCompare(b.relPath));
   const out = [];
   for (const c of candidates) {
     try {
-      const markdown = import_node_fs2.default.readFileSync(c.fullPath, "utf8");
+      const markdown = import_node_fs3.default.readFileSync(c.fullPath, "utf8");
       const lines = markdown.split(/\r?\n/);
       let title = "";
       let summary = "";
@@ -22923,9 +23473,9 @@ function loadReportsFromAnalysesDir(analysesDir) {
         }
         if (title && summary) break;
       }
-      if (!title) title = prettifyFilename(import_node_path2.default.basename(c.fullPath)) || import_node_path2.default.basename(c.fullPath);
+      if (!title) title = prettifyFilename(import_node_path3.default.basename(c.fullPath)) || import_node_path3.default.basename(c.fullPath);
       if (!summary) summary = `Markdown report from ${c.relPath}`;
-      const dateMatch = import_node_path2.default.basename(c.fullPath).match(/^(\d{4}-\d{2}-\d{2})/);
+      const dateMatch = import_node_path3.default.basename(c.fullPath).match(/^(\d{4}-\d{2}-\d{2})/);
       const created_at = dateMatch ? dateMatch[1] : new Date(c.mtimeMs).toISOString().slice(0, 10);
       const report_type = inferReportType(c.relPath, title);
       const tags = ["analyses-dir"];
@@ -22953,14 +23503,14 @@ function loadReportsFromAnalysesDir(analysesDir) {
 }
 function loadRawDataset(cfg) {
   const { datasetPath, isDemo } = resolveActiveDatasetPath(cfg);
-  const raw = JSON.parse(import_node_fs2.default.readFileSync(datasetPath, "utf8"));
+  const raw = JSON.parse(import_node_fs3.default.readFileSync(datasetPath, "utf8"));
   raw.meta = { ...raw.meta || {}, is_demo: isDemo, dataset_path: datasetPath };
   return raw;
 }
 function loadOverrides(raw) {
   try {
-    if (import_node_fs2.default.existsSync(OVERRIDES_PATH)) {
-      const parsed = JSON.parse(import_node_fs2.default.readFileSync(OVERRIDES_PATH, "utf8"));
+    if (import_node_fs3.default.existsSync(OVERRIDES_PATH)) {
+      const parsed = JSON.parse(import_node_fs3.default.readFileSync(OVERRIDES_PATH, "utf8"));
       return {
         schema_version: parsed.schema_version ?? 4,
         merchant_rules: parsed.merchant_rules ?? (raw.meta?.is_demo ? [...DEFAULT_DEMO_RULES] : []),
@@ -22991,19 +23541,19 @@ function loadOverrides(raw) {
   };
 }
 function saveOverrides(ov) {
-  import_node_fs2.default.mkdirSync(DATA_DIR, { recursive: true });
-  import_node_fs2.default.writeFileSync(OVERRIDES_PATH, JSON.stringify(ov, null, 2), "utf8");
+  import_node_fs3.default.mkdirSync(DATA_DIR, { recursive: true });
+  import_node_fs3.default.writeFileSync(OVERRIDES_PATH, JSON.stringify(ov, null, 2), "utf8");
 }
 function getAnalysesOverridesPath(cfg) {
   if (cfg.use_demo_data || !cfg.analyses_dir) return "";
   const eff = resolveEffectiveDirs(cfg);
-  return eff.effective_analyses_dir ? import_node_path2.default.join(eff.effective_analyses_dir, "transaction_overrides.json") : "";
+  return eff.effective_analyses_dir ? import_node_path3.default.join(eff.effective_analyses_dir, "transaction_overrides.json") : "";
 }
 function loadAnalysesTxOverrides(cfg) {
   const filePath = getAnalysesOverridesPath(cfg);
-  if (!filePath || !import_node_fs2.default.existsSync(filePath)) return {};
+  if (!filePath || !import_node_fs3.default.existsSync(filePath)) return {};
   try {
-    const parsed = JSON.parse(import_node_fs2.default.readFileSync(filePath, "utf8"));
+    const parsed = JSON.parse(import_node_fs3.default.readFileSync(filePath, "utf8"));
     return parsed?.overrides && typeof parsed.overrides === "object" ? parsed.overrides : {};
   } catch {
     return {};
@@ -23013,8 +23563,8 @@ function saveAnalysesTxOverrides(cfg, overrides) {
   const filePath = getAnalysesOverridesPath(cfg);
   if (!filePath) return;
   try {
-    import_node_fs2.default.mkdirSync(import_node_path2.default.dirname(filePath), { recursive: true });
-    import_node_fs2.default.writeFileSync(
+    import_node_fs3.default.mkdirSync(import_node_path3.default.dirname(filePath), { recursive: true });
+    import_node_fs3.default.writeFileSync(
       filePath,
       JSON.stringify({ schema_version: 1, updated_at: (/* @__PURE__ */ new Date()).toISOString(), overrides }, null, 2),
       "utf8"
@@ -23026,10 +23576,10 @@ function saveAnalysesTxOverrides(cfg, overrides) {
 function syncRecordOverrideIntoDatasetFile(cfg, txId, legacyId, overrideData) {
   if (cfg.use_demo_data || !cfg.analyses_dir) return;
   const eff = resolveEffectiveDirs(cfg);
-  const dsPath = import_node_path2.default.join(eff.effective_analyses_dir || cfg.analyses_dir, "audit_dataset.json");
-  if (!import_node_fs2.default.existsSync(dsPath)) return;
+  const dsPath = import_node_path3.default.join(eff.effective_analyses_dir || cfg.analyses_dir, "audit_dataset.json");
+  if (!import_node_fs3.default.existsSync(dsPath)) return;
   try {
-    const raw = JSON.parse(import_node_fs2.default.readFileSync(dsPath, "utf8"));
+    const raw = JSON.parse(import_node_fs3.default.readFileSync(dsPath, "utf8"));
     if (!Array.isArray(raw.transactions)) return;
     let changed = false;
     const occCounts = /* @__PURE__ */ new Map();
@@ -23074,7 +23624,7 @@ function syncRecordOverrideIntoDatasetFile(cfg, txId, legacyId, overrideData) {
       }
     }
     if (changed) {
-      import_node_fs2.default.writeFileSync(dsPath, JSON.stringify(raw, null, 2), "utf8");
+      import_node_fs3.default.writeFileSync(dsPath, JSON.stringify(raw, null, 2), "utf8");
     }
   } catch (e) {
     console.error("Failed to sync localized override into audit_dataset.json:", e);
@@ -23085,7 +23635,10 @@ function buildLiveModel() {
   const raw = loadRawDataset(cfg);
   const ov = loadOverrides(raw);
   const analysesTxOv = loadAnalysesTxOverrides(cfg);
-  const rules = ov.merchant_rules;
+  const effCfg = loadEffectiveConfig(cfg, ov);
+  const categoriesConfig = effCfg.categories;
+  const catLookup = buildCategoryLookup(categoriesConfig);
+  const rules = effCfg.rules;
   const homeExclusions = [
     ...DEFAULT_ONLINE_EXCLUSIONS,
     ...cfg.home_city_keywords.map((k) => k.toUpperCase()).filter(Boolean)
@@ -23114,7 +23667,7 @@ function buildLiveModel() {
     const unmasked = t.unmasked_merchant || unmaskVendor(t.merchant).clean;
     let canonical = unmasked;
     let tier = t.tier;
-    let category = normalizeCategoryName(t.category);
+    let category = catLookup.normalizeCategory(normalizeCategoryName(t.category));
     let classification_source = t.classification_source || "deterministic";
     let confidence = t.confidence || "high";
     let mapped_by_rule;
@@ -23133,7 +23686,7 @@ function buildLiveModel() {
         passenger: t.passenger
       });
       tier = det.tier;
-      category = det.category;
+      category = catLookup.normalizeCategory(det.category);
       classification_source = det.classification_source;
       confidence = det.confidence;
       for (const tg of det.tags) tags.add(tg);
@@ -23143,12 +23696,14 @@ function buildLiveModel() {
         canonical = r.canonical_name || canonical;
         if (r.tier) tier = r.tier;
         if (r.category) {
-          category = normalizeCategoryName(r.category);
+          category = catLookup.normalizeCategory(normalizeCategoryName(r.category));
+          if (!r.tier) tier = catLookup.getTierForCategory(category) || tier;
           if (category.startsWith("Dining")) tags.add("dining");
           classification_source = "rule";
           confidence = "high";
           tags.delete("needs-llm-review");
         }
+        for (const rt of normalizeTagList(r.tags)) tags.add(rt);
         mapped_by_rule = r.id;
         break;
       }
@@ -23165,7 +23720,8 @@ function buildLiveModel() {
         overridden = true;
       }
       if (txOv.category) {
-        category = normalizeCategoryName(txOv.category);
+        category = catLookup.normalizeCategory(normalizeCategoryName(txOv.category));
+        if (!txOv.tier) tier = catLookup.getTierForCategory(category) || tier;
         if (category.startsWith("Dining")) tags.add("dining");
         classification_source = txOv.source || "manual";
         confidence = "high";
@@ -23175,10 +23731,14 @@ function buildLiveModel() {
       if (txOv.notes !== void 0) {
         notes = txOv.notes;
       }
+      if ("tags" in txOv && Array.isArray(txOv.tags)) {
+        for (const lt of normalizeTagList(txOv.tags)) tags.add(lt);
+      }
       if ("updated_at" in txOv && txOv.updated_at) {
         override_updated_at = txOv.updated_at;
       }
     }
+    for (const ct of catLookup.getTagsForCategory(category)) tags.add(ct);
     const base_tier = tier;
     const base_category = category;
     let trip_id;
@@ -23505,13 +24065,14 @@ function buildLiveModel() {
       source: r.id === "RPT-WELCOME" ? "demo" : r.source || "saved"
     });
   }
-  const existingMetaReport = raw.meta?.report_path && import_node_fs2.default.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
+  const existingMetaReport = raw.meta?.report_path && import_node_fs3.default.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
   const effectiveReportPath = fileReports[0]?.file_path || existingMetaReport || "";
   return {
     meta: {
       ...raw.meta || {},
       report_path: effectiveReportPath,
       analyses_dir: eff.effective_analyses_dir || cfg.analyses_dir || "",
+      config_dir: effCfg.configDir,
       active_report_name: eff.effective_report_name,
       effective_statements_dir: eff.effective_statements_dir,
       effective_statements_year: eff.effective_statements_year,
@@ -23520,10 +24081,12 @@ function buildLiveModel() {
       file_reports_count: fileReports.length,
       overrides_count: effectiveTxns.filter((t) => t.overridden || Boolean(t.notes)).length,
       rules_count: rules.length,
+      categories_count: categoriesConfig.length,
       github_repo_url: GITHUB_REPO_URL,
       github_issues_url: GITHUB_ISSUES_URL
     },
     workspace: cfg,
+    categories_config: categoriesConfig,
     classification_stats: clsStats,
     unmapped_merchants: unmappedMerchants,
     kpis,
@@ -23700,9 +24263,10 @@ function makeDashboardPayload(args = {}) {
     flow: "spend",
     limit: 80
   });
-  const categories = [...new Set(m.transactions.map((t) => t.category))].sort();
-  const tiersList = [...new Set(m.transactions.map((t) => t.tier))].sort();
-  const tagsList = [...new Set(m.transactions.flatMap((t) => t.tags))].sort();
+  const catLookup = buildCategoryLookup(m.categories_config);
+  const categories = [.../* @__PURE__ */ new Set([...catLookup.allCategoryNames, ...m.transactions.map((t) => t.category)])].sort();
+  const tiersList = [.../* @__PURE__ */ new Set([...m.categories_config.map((g) => g.tier), ...m.transactions.map((t) => t.tier)])].sort();
+  const tagsList = [.../* @__PURE__ */ new Set([...m.categories_config.flatMap((g) => [...g.tags, ...g.sublevels.flatMap((s) => s.tags)]), ...m.transactions.flatMap((t) => t.tags)])].sort();
   const sourcesList = [...new Set(m.transactions.map((t) => t.source))].sort();
   const membersList = [...new Set(m.transactions.map((t) => t.who))].sort();
   return {
@@ -23715,6 +24279,7 @@ function makeDashboardPayload(args = {}) {
     },
     meta: m.meta,
     workspace: m.workspace,
+    categories_config: m.categories_config,
     classification_stats: m.classification_stats,
     unmapped_merchants: m.unmapped_merchants,
     kpis: m.kpis,
@@ -23743,7 +24308,7 @@ function makeDashboardPayload(args = {}) {
 }
 var server = new McpServer({
   name: "household-finance",
-  version: "2.4.0"
+  version: "2.5.0"
 });
 server.registerResource(
   "Household Finance Workbench UI",
@@ -23754,7 +24319,7 @@ server.registerResource(
     _meta: { ui: { prefersBorder: false } }
   },
   async () => {
-    const html = import_node_fs2.default.readFileSync(HTML_PATH, "utf8");
+    const html = import_node_fs3.default.readFileSync(HTML_PATH, "utf8");
     return { contents: [{ uri: APP_URI, mimeType: "text/html;profile=mcp-app", text: html }] };
   }
 );
@@ -23867,7 +24432,7 @@ server.registerTool(
     const m = buildLiveModel();
     const map = {
       overview: { meta: m.meta, kpis: m.kpis, classification_stats: m.classification_stats },
-      tiers: { tiers: m.tiers },
+      tiers: { tiers: m.tiers, categories_config: m.categories_config },
       monthly: { monthly: m.monthly },
       trips: { travel_intel: m.travel_intel },
       subscriptions: { subscriptions: m.subscriptions },
@@ -23875,9 +24440,9 @@ server.registerTool(
       amex_perks: { amex_perks: m.amex_perks },
       amazon: { amazon: m.amazon },
       optimization: { levers: m.levers },
-      merchants: { merchant_rules: m.merchant_rules, top_merchants: m.top_merchants },
+      merchants: { config_dir: m.meta.config_dir, categories_config: m.categories_config, merchant_rules: m.merchant_rules, top_merchants: m.top_merchants },
       reports: { llm_reports: m.llm_reports },
-      setup: { workspace: m.workspace, classification_stats: m.classification_stats, meta: m.meta },
+      setup: { workspace: m.workspace, config_dir: m.meta.config_dir, classification_stats: m.classification_stats, meta: m.meta },
       unmapped: { classification_stats: m.classification_stats, unmapped_merchants: m.unmapped_merchants }
     };
     const payload = map[section];
@@ -23895,7 +24460,8 @@ server.registerTool(
       tier: external_exports.string().optional(),
       canonical_merchant: external_exports.string().optional().describe("Optional localized merchant label for this specific expense"),
       notes: external_exports.string().optional().describe("Localized note for this specific expense (e.g. 'Work reimbursable', 'Birthday gift', 'Amazon order item details')"),
-      apply_to_merchant: external_exports.boolean().optional().describe("Default false (localized to this single expense). Set true to also create a reusable Merchant Rule."),
+      tags: external_exports.array(external_exports.string()).optional().describe("Optional custom localized tags for this specific expense (e.g. ['reimbursable', 'gift'])"),
+      apply_to_merchant: external_exports.boolean().optional().describe("Default false (localized to this single expense). Set true to also create a reusable Merchant Rule in Config/merchant_rules.json."),
       match_mode: external_exports.enum(["substring", "regex"]).optional(),
       trip_id: external_exports.string().optional().describe("'AUTO', 'NONE', or a Trip ID"),
       source: external_exports.enum(["manual", "llm"]).optional(),
@@ -23928,11 +24494,12 @@ server.registerTool(
         structuredContent: { ok: true, tx_id: txId, dashboard: updated2 }
       };
     }
-    const normalizedCat = args.category ? normalizeCategoryName(args.category) : void 0;
+    const effCfg = loadEffectiveConfig(cfg, ov);
+    const catLookup = buildCategoryLookup(effCfg.categories);
+    const normalizedCat = args.category ? catLookup.normalizeCategory(normalizeCategoryName(args.category)) : void 0;
     let chosenTier = args.tier || target.base_tier;
     if (!args.tier && normalizedCat) {
-      const existing = m.transactions.find((t) => t.base_category === normalizedCat);
-      if (existing) chosenTier = existing.base_tier;
+      chosenTier = catLookup.getTierForCategory(normalizedCat) || m.transactions.find((t) => t.base_category === normalizedCat)?.base_tier || chosenTier;
     }
     if (args.trip_id !== void 0) {
       if (args.trip_id === "AUTO" || args.trip_id === "") {
@@ -23944,19 +24511,23 @@ server.registerTool(
     }
     if (args.apply_to_merchant && normalizedCat) {
       const pat = target.raw_merchant.trim();
-      const idx = ov.merchant_rules.findIndex((r) => r.pattern.toUpperCase() === pat.toUpperCase());
+      const rules = [...effCfg.rules];
+      const idx = rules.findIndex((r) => r.pattern.toUpperCase() === pat.toUpperCase());
       const rule = {
-        id: idx >= 0 ? ov.merchant_rules[idx].id : `R${String(Date.now()).slice(-5)}`,
+        id: idx >= 0 ? rules[idx].id : `R${String(Date.now()).slice(-5)}`,
         pattern: pat,
         match_mode: args.match_mode || "substring",
         canonical_name: args.canonical_merchant || target.canonical_merchant,
         tier: chosenTier,
         category: normalizedCat,
+        tags: args.tags ? normalizeTagList(args.tags) : rules[idx]?.tags || [],
         notes: args.notes || "Created from inline recategorization",
         updated_at: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)
       };
-      if (idx >= 0) ov.merchant_rules[idx] = rule;
-      else ov.merchant_rules.unshift(rule);
+      if (idx >= 0) rules[idx] = rule;
+      else rules.unshift(rule);
+      ov.merchant_rules = rules;
+      if (effCfg.configDir) saveMerchantRulesConfig(effCfg.configDir, rules);
     }
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
     const prevLocal = analysesTxOv[txId] || ov.tx_overrides[txId] || {};
@@ -23966,6 +24537,7 @@ server.registerTool(
       ...prevLocal.category ? { category: prevLocal.category } : {},
       ...prevLocal.canonical_merchant ? { canonical_merchant: prevLocal.canonical_merchant } : {},
       ...prevLocal.notes ? { notes: prevLocal.notes } : {},
+      ..."tags" in prevLocal && Array.isArray(prevLocal.tags) && prevLocal.tags.length ? { tags: prevLocal.tags } : {},
       ..."trip_id" in prevLocal && prevLocal.trip_id ? { trip_id: prevLocal.trip_id } : {},
       source: args.source || prevLocal.source || "manual",
       updated_at: nowIso
@@ -23991,13 +24563,19 @@ server.registerTool(
       else delete nextLocal.notes;
       hasLocalizedChange = true;
     }
+    if (args.tags !== void 0) {
+      const cleanedTags = normalizeTagList(args.tags);
+      if (cleanedTags.length) nextLocal.tags = cleanedTags;
+      else delete nextLocal.tags;
+      hasLocalizedChange = true;
+    }
     if (args.trip_id !== void 0) {
       if (args.trip_id === "AUTO" || args.trip_id === "") delete nextLocal.trip_id;
       else nextLocal.trip_id = args.trip_id;
       hasLocalizedChange = true;
     }
     if (hasLocalizedChange) {
-      const isEmpty = !nextLocal.category && !nextLocal.tier && !nextLocal.canonical_merchant && !nextLocal.notes && !nextLocal.trip_id;
+      const isEmpty = !nextLocal.category && !nextLocal.tier && !nextLocal.canonical_merchant && !nextLocal.notes && !nextLocal.tags?.length && !nextLocal.trip_id;
       if (isEmpty) {
         delete ov.tx_overrides[txId];
         delete analysesTxOv[txId];
@@ -24008,6 +24586,7 @@ server.registerTool(
           category: nextLocal.category,
           canonical_merchant: nextLocal.canonical_merchant,
           notes: nextLocal.notes,
+          tags: nextLocal.tags,
           source: nextLocal.source
         };
         analysesTxOv[txId] = nextLocal;
@@ -24036,25 +24615,42 @@ var ruleItemSchema = external_exports.object({
   canonical_name: external_exports.string().min(1).describe("Clean canonical merchant name (e.g. 'Eastman Credit Union')"),
   tier: external_exports.string().optional(),
   category: external_exports.string().optional(),
+  tags: external_exports.array(external_exports.string()).optional().describe("Custom tags attached to every transaction matching this rule (e.g. ['mortgage', 'fixed-cost'])"),
   is_subscription: external_exports.boolean().optional(),
   notes: external_exports.string().optional()
+});
+var sublevelItemSchema = external_exports.object({
+  id: external_exports.string().optional(),
+  name: external_exports.string().min(1),
+  full_name: external_exports.string().optional(),
+  tags: external_exports.array(external_exports.string()).optional(),
+  aliases: external_exports.array(external_exports.string()).optional()
 });
 server.registerTool(
   "manage_merchant_mapping",
   {
-    title: "Manage Merchant Mapping Rules (Substring & Regex)",
-    description: "Create/update (action='save'), batch-create from LLM classification (action='batch_save'), or delete (action='delete') persistent merchant mapping rules supporting BOTH substring and regular-expression matching (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-.*' \u2192 'Eastman Credit Union' | Mortgage).",
+    title: "Manage Config/ Merchant Rules & Breakdown Categories",
+    description: "Manage cross-year Config/merchant_rules.json (action='save' | 'batch_save' | 'delete' supporting Substring, Regex, category/sublevel & custom tags) AND customizable Config/categories.json breakdown parent categories & sublevels (action='save_category' | 'delete_category'). Shared across all annual reports and applied automatically during statement processing.",
     inputSchema: {
-      action: external_exports.enum(["save", "batch_save", "delete"]).default("save"),
+      action: external_exports.enum(["save", "batch_save", "delete", "save_category", "delete_category"]).default("save"),
+      // Merchant rule fields
       id: external_exports.string().optional(),
       pattern: external_exports.string().optional(),
       match_mode: external_exports.enum(["substring", "regex"]).optional(),
       canonical_name: external_exports.string().optional(),
       tier: external_exports.string().optional(),
       category: external_exports.string().optional(),
+      tags: external_exports.array(external_exports.string()).optional(),
       is_subscription: external_exports.boolean().optional(),
       notes: external_exports.string().optional(),
-      rules: external_exports.array(ruleItemSchema).optional().describe("Array of rules for action='batch_save'")
+      rules: external_exports.array(ruleItemSchema).optional().describe("Array of rules for action='batch_save'"),
+      // Category & sublevel fields (for save_category / delete_category)
+      category_id: external_exports.string().optional().describe("Parent category ID (e.g. 'dining', 'kids')"),
+      sublevel_id: external_exports.string().optional().describe("Optional sublevel ID to delete in action='delete_category'"),
+      name: external_exports.string().optional().describe("Parent category name (e.g. 'Home Improvement')"),
+      icon: external_exports.string().optional().describe("Emoji icon for parent category (e.g. '\u{1F528}')"),
+      color: external_exports.string().optional().describe("Hex accent color (e.g. '#f97316')"),
+      sublevels: external_exports.array(sublevelItemSchema).optional().describe("Ordered list of sublevels under this parent category")
     },
     _meta: { ui: { visibility: ["model", "app"] } }
   },
@@ -24062,14 +24658,77 @@ server.registerTool(
     const cfg = loadWorkspaceConfig();
     const raw = loadRawDataset(cfg);
     const ov = loadOverrides(raw);
-    if (args.action === "delete") {
-      if (!args.id) return { content: [{ type: "text", text: "Missing rule id for delete." }], isError: true };
-      const before = ov.merchant_rules.length;
-      ov.merchant_rules = ov.merchant_rules.filter((r) => r.id !== args.id);
-      saveOverrides(ov);
+    const effCfg = loadEffectiveConfig(cfg, ov);
+    if (args.action === "save_category") {
+      const name = (args.name || "").trim();
+      if (!name) return { content: [{ type: "text", text: "Category name is required for save_category." }], isError: true };
+      const cats = [...effCfg.categories];
+      const targetId = (args.category_id || "").trim() || slugifyId(name);
+      const idx = cats.findIndex((c) => c.id === targetId || c.name.toLowerCase() === name.toLowerCase());
+      const existing = idx >= 0 ? cats[idx] : void 0;
+      const tier = (args.tier || existing?.tier || "1. Core Household Living").trim();
+      const rawSubs = args.sublevels ?? existing?.sublevels ?? [];
+      const sublevels = rawSubs.map((s, i) => {
+        const sName = s.name.trim();
+        return {
+          id: (s.id || "").trim() || slugifyId(`${targetId}-${sName}-${i}`),
+          name: sName,
+          full_name: (s.full_name || "").trim() || (rawSubs.length === 1 && sName.toLowerCase() === name.toLowerCase() ? name : formatSublevelFullName(name, sName)),
+          tags: normalizeTagList(s.tags),
+          ...s.aliases?.length ? { aliases: s.aliases.map((a) => a.trim()).filter(Boolean) } : {}
+        };
+      });
+      const nextGroup = {
+        id: existing?.id || targetId,
+        name,
+        tier,
+        icon: (args.icon || existing?.icon || "\u{1F3F7}\uFE0F").trim(),
+        color: (args.color || existing?.color || "#3b82f6").trim(),
+        tags: normalizeTagList(args.tags ?? existing?.tags ?? [slugifyId(name)]),
+        sublevels
+      };
+      if (idx >= 0) cats[idx] = nextGroup;
+      else cats.push(nextGroup);
+      const savedPath = effCfg.configDir ? saveCategoriesConfig(effCfg.configDir, cats) : "";
       const updated2 = makeDashboardPayload();
       return {
-        content: [{ type: "text", text: before === ov.merchant_rules.length ? `Rule ${args.id} not found.` : `Deleted merchant rule ${args.id}.` }],
+        content: [
+          {
+            type: "text",
+            text: `Saved category "${nextGroup.name}" (${nextGroup.sublevels.length} sublevel(s), tags: ${nextGroup.tags.join(", ") || "none"})${savedPath ? ` \u2192 ${savedPath}` : ""}.`
+          }
+        ],
+        structuredContent: { ok: true, category: nextGroup, file: savedPath, dashboard: updated2 }
+      };
+    }
+    if (args.action === "delete_category") {
+      if (!args.category_id) return { content: [{ type: "text", text: "category_id is required for delete_category." }], isError: true };
+      const cats = [...effCfg.categories];
+      const idx = cats.findIndex((c) => c.id === args.category_id);
+      if (idx < 0) return { content: [{ type: "text", text: `Category ${args.category_id} not found.` }], isError: true };
+      let msg = "";
+      if (args.sublevel_id) {
+        cats[idx] = { ...cats[idx], sublevels: cats[idx].sublevels.filter((s) => s.id !== args.sublevel_id) };
+        msg = `Deleted sublevel ${args.sublevel_id} from ${cats[idx].name}.`;
+      } else {
+        msg = `Deleted category "${cats[idx].name}".`;
+        cats.splice(idx, 1);
+      }
+      if (effCfg.configDir) saveCategoriesConfig(effCfg.configDir, cats);
+      const updated2 = makeDashboardPayload();
+      return { content: [{ type: "text", text: msg }], structuredContent: { ok: true, dashboard: updated2 } };
+    }
+    const rules = [...effCfg.rules];
+    if (args.action === "delete") {
+      if (!args.id) return { content: [{ type: "text", text: "Missing rule id for delete." }], isError: true };
+      const before = rules.length;
+      const nextRules = rules.filter((r) => r.id !== args.id);
+      ov.merchant_rules = nextRules;
+      saveOverrides(ov);
+      if (effCfg.configDir) saveMerchantRulesConfig(effCfg.configDir, nextRules);
+      const updated2 = makeDashboardPayload();
+      return {
+        content: [{ type: "text", text: before === nextRules.length ? `Rule ${args.id} not found.` : `Deleted merchant rule ${args.id} from Config.` }],
         structuredContent: { ok: true, dashboard: updated2 }
       };
     }
@@ -24081,11 +24740,13 @@ server.registerTool(
         canonical_name: args.canonical_name || "",
         tier: args.tier,
         category: args.category,
+        tags: args.tags,
         is_subscription: args.is_subscription,
         notes: args.notes
       }
     ];
     if (items.length === 0) return { content: [{ type: "text", text: "No rules provided." }], isError: true };
+    const catLookup = buildCategoryLookup(effCfg.categories);
     const now = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const savedIds = [];
     for (let i = 0; i < items.length; i++) {
@@ -24096,30 +24757,35 @@ server.registerTool(
       const err = validateRulePattern(pattern, mode);
       if (err) return { content: [{ type: "text", text: err }], isError: true };
       if (!canonicalName) return { content: [{ type: "text", text: "canonical_name is required." }], isError: true };
-      let idx = it.id ? ov.merchant_rules.findIndex((r) => r.id === it.id) : -1;
-      if (idx < 0) idx = ov.merchant_rules.findIndex((r) => r.pattern.toUpperCase() === pattern.toUpperCase());
+      let idx = it.id ? rules.findIndex((r) => r.id === it.id) : -1;
+      if (idx < 0) idx = rules.findIndex((r) => r.pattern.toUpperCase() === pattern.toUpperCase());
+      const normCat = it.category?.trim() ? catLookup.normalizeCategory(it.category.trim()) : "";
+      const resolvedTier = it.tier?.trim() || (normCat ? catLookup.getTierForCategory(normCat) || "1. Core Household Living" : "");
       const rule = {
-        id: idx >= 0 ? ov.merchant_rules[idx].id : `R${String(Date.now() + i).slice(-5)}`,
+        id: idx >= 0 ? rules[idx].id : `R${String(Date.now() + i).slice(-5)}`,
         pattern,
         match_mode: mode,
         canonical_name: canonicalName,
-        tier: it.tier?.trim() || (it.category ? "1. Core Household Living" : ""),
-        category: it.category?.trim() || "",
+        tier: resolvedTier,
+        category: normCat,
+        tags: normalizeTagList(it.tags),
         is_subscription: Boolean(it.is_subscription),
         notes: it.notes?.trim() || "",
         updated_at: now
       };
-      if (idx >= 0) ov.merchant_rules[idx] = rule;
-      else ov.merchant_rules.unshift(rule);
+      if (idx >= 0) rules[idx] = rule;
+      else rules.unshift(rule);
       savedIds.push(rule.id);
     }
+    ov.merchant_rules = rules;
     saveOverrides(ov);
+    const savedFile = effCfg.configDir ? saveMerchantRulesConfig(effCfg.configDir, rules) : "";
     const updated = makeDashboardPayload();
     const firstRule = updated.merchant_rules.find((r) => r.id === savedIds[0]);
-    const summary = items.length === 1 ? `Saved ${firstRule?.match_mode || "substring"} mapping "${firstRule?.pattern}" \u2192 "${firstRule?.canonical_name}" (${firstRule?.match_count ?? 0} txns matched, $${(firstRule?.match_total ?? 0).toFixed(2)}).` : `Saved ${items.length} merchant mapping rules. Remaining unmapped transactions: ${updated.classification_stats.unmapped_count}.`;
+    const summary = items.length === 1 ? `Saved ${firstRule?.match_mode || "substring"} rule "${firstRule?.pattern}" \u2192 "${firstRule?.canonical_name}" (${firstRule?.match_count ?? 0} txns, $${(firstRule?.match_total ?? 0).toFixed(2)})${savedFile ? ` in ${savedFile}` : ""}.` : `Saved ${items.length} merchant mapping rules${savedFile ? ` to ${savedFile}` : ""}. Remaining unmapped: ${updated.classification_stats.unmapped_count}.`;
     return {
       content: [{ type: "text", text: summary }],
-      structuredContent: { ok: true, rule: firstRule, saved_count: items.length, dashboard: updated }
+      structuredContent: { ok: true, rule: firstRule, file: savedFile, saved_count: items.length, dashboard: updated }
     };
   }
 );
@@ -24292,6 +24958,7 @@ server.registerTool(
       // configure fields
       statements_dir: external_exports.string().optional().describe("Absolute path to Statements root folder (supports per-year subdirectories like 2025/, 2026/, or flat CSVs)"),
       analyses_dir: external_exports.string().optional().describe("Absolute path to Analyses root folder (each named/annual report lives in its own subdirectory, e.g. Analyses/2026/)"),
+      config_dir: external_exports.string().optional().describe("Absolute path to shared cross-year Config/ folder holding categories.json & merchant_rules.json (defaults to sibling Config/ parallel to Statements/ and Analyses/)"),
       active_report_name: external_exports.string().optional().describe("Named/annual report subdirectory under analyses_dir (e.g. '2026', '2025', '2026-Annual-Audit', or '__root__')"),
       statements_year: external_exports.string().optional().describe("Optional year subdirectory under statements_dir (e.g. '2026', '2025', or '__root__')"),
       custom_dataset_path: external_exports.string().optional().describe("Optional path to an existing audit_dataset.json"),
@@ -24328,12 +24995,12 @@ server.registerTool(
       const targetAnalDir = eff2.effective_analyses_dir || cfg.analyses_dir;
       if (targetAnalDir) {
         try {
-          const rptDir = import_node_path2.default.join(targetAnalDir, "reports");
-          import_node_fs2.default.mkdirSync(rptDir, { recursive: true });
+          const rptDir = import_node_path3.default.join(targetAnalDir, "reports");
+          import_node_fs3.default.mkdirSync(rptDir, { recursive: true });
           const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) || "report";
-          savedFile = import_node_path2.default.join(rptDir, `${createdAt}_${safeName}.md`);
+          savedFile = import_node_path3.default.join(rptDir, `${createdAt}_${safeName}.md`);
           relName = `reports/${createdAt}_${safeName}.md`;
-          import_node_fs2.default.writeFileSync(savedFile, `# ${title}
+          import_node_fs3.default.writeFileSync(savedFile, `# ${title}
 
 > ${summary || markdown.slice(0, 160)}
 
@@ -24367,6 +25034,7 @@ ${markdown}
     if (args.action === "configure") {
       if (args.statements_dir !== void 0) cfg.statements_dir = args.statements_dir.trim();
       if (args.analyses_dir !== void 0) cfg.analyses_dir = args.analyses_dir.trim();
+      if (args.config_dir !== void 0) cfg.config_dir = args.config_dir.trim();
       if (args.active_report_name !== void 0) {
         const rn = args.active_report_name.trim();
         cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
@@ -24389,7 +25057,7 @@ ${markdown}
         content: [
           {
             type: "text",
-            text: `Saved workspace settings: report="${eff2.effective_report_name || "(root)"}", statements="${eff2.effective_statements_dir || "(unset)"}", analyses="${eff2.effective_analyses_dir || "(unset)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`
+            text: `Saved workspace settings: report="${eff2.effective_report_name || "(root)"}", statements="${eff2.effective_statements_dir || "(unset)"}", analyses="${eff2.effective_analyses_dir || "(unset)"}", config="${eff2.effective_config_dir || "(demo)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`
           }
         ],
         structuredContent: { ok: true, workspace: cfg, resolved: eff2, dashboard: updated }
@@ -24397,6 +25065,7 @@ ${markdown}
     }
     if (args.statements_dir !== void 0) cfg.statements_dir = args.statements_dir.trim();
     if (args.analyses_dir !== void 0) cfg.analyses_dir = args.analyses_dir.trim();
+    if (args.config_dir !== void 0) cfg.config_dir = args.config_dir.trim();
     if (args.active_report_name !== void 0) {
       const rn = args.active_report_name.trim();
       cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
@@ -24407,17 +25076,20 @@ ${markdown}
     }
     cfg.use_demo_data = false;
     const eff = resolveEffectiveDirs(cfg);
+    const rawPre = loadRawDataset(cfg);
+    const ovPre = loadOverrides(rawPre);
+    const effCfg = loadEffectiveConfig(cfg, ovPre);
     const stmtDir = eff.effective_statements_dir || cfg.statements_dir || "";
     const analDir = eff.effective_analyses_dir || cfg.analyses_dir || DATA_DIR;
     const reportLabel = eff.effective_report_name && eff.effective_report_name !== "__root__" ? eff.effective_report_name : "";
     if (!stmtDir) {
       return {
-        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir, analyses_dir, and optional Report Name / Year first in the Setup tab." }],
+        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir, analyses_dir, config_dir, and optional Report Name / Year first in the Setup tab." }],
         isError: true
       };
     }
     try {
-      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel);
+      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel, effCfg.configDir);
       cfg.last_reprocessed_at = (/* @__PURE__ */ new Date()).toISOString();
       cfg.last_reprocess_files = result.files_processed;
       saveWorkspaceConfig(cfg);
