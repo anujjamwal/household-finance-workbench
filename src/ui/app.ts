@@ -154,6 +154,10 @@ interface LlmReport {
   summary: string;
   markdown: string;
   tags: string[];
+  source?: "file" | "saved" | "demo";
+  file_path?: string;
+  file_name?: string;
+  size_bytes?: number;
 }
 
 interface WorkspaceConfig {
@@ -187,6 +191,8 @@ interface DashboardPayload {
     verified_checks: string;
     itemized_coverage_pct: number;
     report_path?: string;
+    analyses_dir?: string;
+    file_reports_count?: number;
     overrides_count?: number;
     rules_count?: number;
     is_demo?: boolean;
@@ -228,6 +234,7 @@ const state = {
   editingTrip: null as Partial<TripSummary> | null,
   showTripForm: false,
   selectedReportId: "" as string,
+  reportSearch: "",
   reprocessing: false,
   txFilters: {
     search: "",
@@ -267,25 +274,107 @@ const esc = (s: string) =>
     .replace(/"/g, "&quot;");
 
 function renderSimpleMarkdown(md: string): string {
-  const lines = md.split("\n");
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
   let html = "";
   let inUl = false;
   let inOl = false;
+  let inCode = false;
+  let codeBuf: string[] = [];
+
   const closeLists = () => {
     if (inUl) { html += "</ul>"; inUl = false; }
     if (inOl) { html += "</ol>"; inOl = false; }
   };
-  const inline = (s: string) =>
-    esc(s)
-      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      .replace(/`(.+?)`/g, "<code class='mono'>$1</code>");
 
-  for (const raw of lines) {
+  const inline = (s: string) => {
+    const clean = s.replace(/&nbsp;/g, " ");
+    let out = esc(clean);
+    // Inline code first so emphasis inside backticks isn't mangled
+    const codes: string[] = [];
+    out = out.replace(/`([^`]+)`/g, (_m, c) => {
+      codes.push(`<code class="mono">${c}</code>`);
+      return `\u0000CODE${codes.length - 1}\u0000`;
+    });
+    // Safe external links
+    out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, lbl, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer" data-open-url="${url}">${lbl}</a>`);
+    out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    out = out.replace(/\u0000CODE(\d+)\u0000/g, (_m, idx) => codes[Number(idx)] || "");
+    return out;
+  };
+
+  const parseTableRow = (row: string): string[] => {
+    const trimmed = row.trim().replace(/^\|/, "").replace(/\|$/, "");
+    return trimmed.split("|").map((c) => c.trim());
+  };
+
+  const isTableSeparator = (row: string): boolean => {
+    const t = row.trim();
+    return /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(t);
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
     const line = raw.trim();
-    if (!line) { closeLists(); continue; }
-    if (line.startsWith("### ")) { closeLists(); html += `<h3>${inline(line.slice(4))}</h3>`; }
-    else if (line.startsWith("## ")) { closeLists(); html += `<h3>${inline(line.slice(3))}</h3>`; }
-    else if (line.startsWith("- ") || line.startsWith("* ")) {
+
+    if (line.startsWith("```")) {
+      closeLists();
+      if (!inCode) {
+        inCode = true;
+        codeBuf = [];
+      } else {
+        html += `<pre><code>${esc(codeBuf.join("\n"))}</code></pre>`;
+        inCode = false;
+      }
+      continue;
+    }
+    if (inCode) {
+      codeBuf.push(raw);
+      continue;
+    }
+
+    if (!line) {
+      closeLists();
+      continue;
+    }
+
+    // GFM Table
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      closeLists();
+      const headers = parseTableRow(line);
+      const aligns = parseTableRow(lines[i + 1]).map((cell) => {
+        if (cell.startsWith(":") && cell.endsWith(":")) return "center";
+        if (cell.endsWith(":")) return "right";
+        return "left";
+      });
+      i += 2;
+      const bodyRows: string[][] = [];
+      while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
+        bodyRows.push(parseTableRow(lines[i]));
+        i++;
+      }
+      i--; // step back for outer loop increment
+      html += `<div class="table-wrap" style="margin:10px 0;"><table><thead><tr>${headers
+        .map((h, idx) => `<th style="text-align:${aligns[idx] || "left"}">${inline(h)}</th>`)
+        .join("")}</tr></thead><tbody>${bodyRows
+        .map(
+          (cols) =>
+            `<tr>${headers
+              .map((_h, idx) => `<td style="text-align:${aligns[idx] || "left"}">${inline(cols[idx] ?? "")}</td>`)
+              .join("")}</tr>`
+        )
+        .join("")}</tbody></table></div>`;
+      continue;
+    }
+
+    if (/^([-*_])\1{2,}$/.test(line)) { closeLists(); html += "<hr />"; continue; }
+    if (line.startsWith("#### ")) { closeLists(); html += `<h4>${inline(line.slice(5))}</h4>`; continue; }
+    if (line.startsWith("### ")) { closeLists(); html += `<h3>${inline(line.slice(4))}</h3>`; continue; }
+    if (line.startsWith("## ")) { closeLists(); html += `<h2>${inline(line.slice(3))}</h2>`; continue; }
+    if (line.startsWith("# ")) { closeLists(); html += `<h1>${inline(line.slice(2))}</h1>`; continue; }
+    if (line.startsWith("> ")) { closeLists(); html += `<blockquote>${inline(line.slice(2))}</blockquote>`; continue; }
+
+    if (line.startsWith("- ") || line.startsWith("* ")) {
       if (inOl) { html += "</ol>"; inOl = false; }
       if (!inUl) { html += "<ul>"; inUl = true; }
       html += `<li>${inline(line.slice(2))}</li>`;
@@ -298,6 +387,7 @@ function renderSimpleMarkdown(md: string): string {
       html += `<p style="margin:6px 0;">${inline(line)}</p>`;
     }
   }
+  if (inCode) html += `<pre><code>${esc(codeBuf.join("\n"))}</code></pre>`;
   closeLists();
   return html;
 }
@@ -312,7 +402,7 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => el.classList.remove("show"), 3600);
 }
 
-const app = new App({ name: "Household Finance Workbench", version: "2.0.0" }, {});
+const app = new App({ name: "Household Finance Workbench", version: "2.1.0" }, {});
 
 async function askGemini(prompt: string) {
   if (!prompt.trim()) return;
@@ -367,17 +457,22 @@ async function openExternalLink(url: string) {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-async function openAuditReport() {
-  const rp = state.data?.meta.report_path;
-  if (!rp) return;
+async function openFileInPane(filePath: string) {
+  if (!filePath) return;
   try {
     const res = await app.request(
-      { method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri: `file://${rp}` } },
+      { method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri: `file://${filePath}` } },
       z.object({ isError: z.boolean().optional() }).passthrough()
     );
     if (!res?.isError) { showToast("Opened Markdown Report"); return; }
   } catch { /* ignore */ }
-  showToast("Report: " + rp);
+  showToast("Report file: " + filePath);
+}
+
+async function openAuditReport() {
+  const rp = state.data?.meta.report_path;
+  if (!rp) return;
+  await openFileInPane(rp);
 }
 
 async function callTool<T = any>(name: string, args: Record<string, unknown>): Promise<T | null> {
@@ -1095,9 +1190,22 @@ function renderMerchants(): string {
 
 function renderReports(): string {
   const d = state.data!;
-  const reports = d.llm_reports;
-  if (!state.selectedReportId && reports.length) state.selectedReportId = reports[0].id;
+  const allReports = d.llm_reports;
+  const q = state.reportSearch.trim().toLowerCase();
+  const reports = allReports.filter(
+    (r) =>
+      !q ||
+      r.title.toLowerCase().includes(q) ||
+      (r.file_name || "").toLowerCase().includes(q) ||
+      r.report_type.toLowerCase().includes(q) ||
+      r.summary.toLowerCase().includes(q)
+  );
+  if (!reports.some((r) => r.id === state.selectedReportId) && reports.length) {
+    state.selectedReportId = reports[0].id;
+  }
   const active = reports.find((r) => r.id === state.selectedReportId) || reports[0];
+  const analDir = d.workspace.analyses_dir || d.meta.analyses_dir || "";
+  const fileCount = allReports.filter((r) => r.source === "file").length;
 
   const templates = [
     ["Monthly Spend Deep-Dive", "Using get_finance_summary(section='monthly') and query_transactions, write a concise Monthly Spend Deep-Dive explaining our highest-spend months and save it via manage_workspace(action='save_report')."],
@@ -1107,38 +1215,67 @@ function renderReports(): string {
   ];
 
   return `
+    <div class="card" style="border-color:var(--c-info);background:var(--accent-soft);">
+      <div class="card-title" style="margin-bottom:4px;">
+        <span>📁 Analyses Directory Reports (${fileCount} Markdown file${fileCount === 1 ? "" : "s"} found)</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="rpt-rescan" class="btn btn-sm btn-primary">🔄 Rescan Folder</button>
+          <button class="btn btn-sm" data-jump="setup">⚙ Change Folder</button>
+        </div>
+      </div>
+      <div class="kpi-sub">
+        ${analDir
+          ? `Rendering <code>.md</code> reports live from <code class="mono">${esc(analDir)}</code> and <code class="mono">${esc(analDir)}/reports</code>. Any Markdown report dropped into your Analyses directory or saved by Gemini appears here automatically.`
+          : `No Analyses directory configured yet. Open <strong>⚙ Setup &amp; Data</strong> to set your <strong>Analyses Folder</strong> path so reports are loaded and saved directly on disk.`}
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-title">
-        <span>Generate New LLM Summary Report with Gemini</span>
-        <span class="kpi-sub">Saved inside the app &amp; exported as Markdown to your Analyses Folder</span>
+        <span>Generate New Report with Gemini</span>
+        <span class="kpi-sub">Written directly as Markdown into your Analyses folder</span>
       </div>
       <div class="chips">${templates.map(([lbl, prm]) => `<button class="btn btn-sm" data-ask="${esc(prm)}">✨ ${esc(lbl)}</button>`).join("")}</div>
     </div>
-    <div class="grid-2" style="grid-template-columns: minmax(260px, 1fr) minmax(360px, 2fr);">
+
+    <div class="grid-2" style="grid-template-columns: minmax(260px, 1fr) minmax(380px, 2.3fr);">
       <div class="card">
-        <div class="card-title"><span>Saved LLM Reports (${reports.length})</span></div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <div class="card-title">
+          <span>Reports (${reports.length})</span>
+          <input id="rpt-search" class="input" style="width:140px;" placeholder="Filter reports..." value="${esc(state.reportSearch)}" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:640px;overflow-y:auto;">
           ${reports.map((r) => `
             <div class="sim-row" style="flex-direction:column;align-items:flex-start;gap:4px;${active?.id === r.id ? "border-color:var(--accent);background:var(--accent-soft);" : ""}" data-select-rpt="${esc(r.id)}">
-              <div style="display:flex;width:100%;justify-content:space-between;gap:6px;">
-                <strong>${esc(r.title)}</strong>
-                <span class="badge badge-muted">${esc(r.report_type)}</span>
+              <div style="display:flex;width:100%;justify-content:space-between;gap:6px;align-items:flex-start;">
+                <strong style="line-height:1.3;">${esc(r.title)}</strong>
+                <span class="badge ${r.source === "file" ? "badge-ok" : "badge-muted"}">${esc(r.report_type)}</span>
               </div>
-              <div class="kpi-sub">${esc(r.created_at)} • ${esc(r.summary.slice(0, 110))}...</div>
-            </div>`).join("")}
+              <div class="kpi-sub">
+                ${r.file_name ? `📄 <span class="mono">${esc(r.file_name)}</span> • ` : ""}
+                ${esc(r.created_at)}${r.size_bytes ? ` • ${(r.size_bytes / 1024).toFixed(1)} KB` : ""}
+              </div>
+              <div class="kpi-sub">${esc(r.summary.slice(0, 120))}${r.summary.length > 120 ? "..." : ""}</div>
+            </div>`).join("") || `<div class="empty-state">No Markdown reports found in your Analyses directory yet.</div>`}
         </div>
       </div>
       <div class="card">
         ${active ? `
-          <div class="card-title">
-            <div>
+          <div class="card-title" style="flex-wrap:wrap;">
+            <div style="min-width:0;flex:1;">
               <div style="font-size:15px;font-weight:700;">${esc(active.title)}</div>
-              <div class="kpi-sub">${esc(active.report_type)} • ${esc(active.created_at)} • ${active.tags.map((tg) => `#${esc(tg)}`).join(" ")}</div>
+              <div class="kpi-sub">
+                ${active.file_name ? `📄 <span class="mono">${esc(active.file_name)}</span> • ` : ""}
+                ${esc(active.report_type)} • ${esc(active.created_at)} • ${active.tags.map((tg) => `#${esc(tg)}`).join(" ")}
+              </div>
             </div>
-            <button class="btn btn-sm btn-primary" data-ask="Based on the saved report '${active.title}', help me execute the highest-impact action item first.">Discuss with Gemini</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${active.file_path ? `<button class="btn btn-sm" data-open-file="${esc(active.file_path)}">Open File ↗</button>` : ""}
+              <button class="btn btn-sm btn-primary" data-ask="Based on the report '${active.title}'${active.file_path ? ` (${active.file_path})` : ""}, help me execute the highest-impact action item first.">Discuss with Gemini</button>
+            </div>
           </div>
-          <div class="report-body" style="padding-top:8px;border-top:1px solid var(--bd-2);">${renderSimpleMarkdown(active.markdown)}</div>
-        ` : `<div class="empty-state">No reports saved yet.</div>`}
+          <div class="report-body" style="padding-top:10px;border-top:1px solid var(--bd-2);max-height:640px;overflow-y:auto;">${renderSimpleMarkdown(active.markdown)}</div>
+        ` : `<div class="empty-state">Select a report to view or drop a <code>.md</code> report into your Analyses folder.</div>`}
       </div>
     </div>
   `;
@@ -1394,7 +1531,7 @@ function renderAll() {
     ["subscriptions", `Subscriptions (${d.subscriptions.length})`],
     ["transactions", `Purchases (${d.facets.total_transactions.toLocaleString()})`],
     ["merchants", `Merchant Map (${d.merchant_rules.length})`],
-    ["reports", `LLM Reports (${d.llm_reports.length})`],
+    ["reports", `Reports (${d.llm_reports.length})`],
     ["optimizer", "Optimizer"],
     ["alerts", `Alerts (${d.alerts.length})`],
     ["setup", "⚙ Setup & Data"],
@@ -1702,6 +1839,20 @@ function bindMainEvents() {
 
   // Reports, Optimizer, Alerts
   main.querySelectorAll<HTMLElement>("[data-select-rpt]").forEach((el) => el.addEventListener("click", () => { state.selectedReportId = el.dataset.selectRpt!; renderMain(); }));
+  const rptSearch = document.getElementById("rpt-search") as HTMLInputElement | null;
+  rptSearch?.addEventListener("input", () => {
+    state.reportSearch = rptSearch.value;
+    renderMain();
+    const again = document.getElementById("rpt-search") as HTMLInputElement | null;
+    if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+  });
+  document.getElementById("rpt-rescan")?.addEventListener("click", async () => {
+    const res = await callTool<DashboardPayload>("open_finance_dashboard", { tab: "reports" });
+    if (res?.kpis) { showToast(`Rescanned Analyses directory (${res.llm_reports.length} reports)`); applyServerDashboardUpdate(res); }
+  });
+  main.querySelectorAll<HTMLElement>("[data-open-file]").forEach((el) => {
+    el.addEventListener("click", () => openFileInPane(el.dataset.openFile!));
+  });
   main.querySelectorAll<HTMLInputElement>("[data-lever]").forEach((el) => el.addEventListener("change", () => { state.leverState[el.dataset.lever!] = el.checked; renderMain(); }));
   document.getElementById("sim-ask")?.addEventListener("click", () => {
     const picked = state.data!.levers.filter((l) => state.leverState[l.id]);

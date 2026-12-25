@@ -22625,6 +22625,107 @@ function resolveActiveDatasetPath(cfg) {
   }
   return { datasetPath: DEMO_DATA_PATH, isDemo: true };
 }
+function stripMdInline(s) {
+  return s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_`~]/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+}
+function prettifyFilename(fileName) {
+  return fileName.replace(/\.(md|markdown)$/i, "").replace(/^\d{4}-\d{2}-\d{2}[_-]?/, "").replace(/[_-]+/g, " ").trim();
+}
+function inferReportType(relPath, title) {
+  const hay = `${relPath} ${title}`.toLowerCase();
+  if (hay.includes("cancel") || hay.includes("playbook")) return "Cancellation Playbook";
+  if (hay.includes("travel") || hay.includes("trip")) return "Travel Audit";
+  if (hay.includes("budget")) return "Budget Plan";
+  if (hay.includes("audit")) return "Audit Report";
+  if (hay.includes("summary")) return "Financial Summary";
+  if (relPath.startsWith("reports/")) return "Saved Report";
+  return "Analyses Report";
+}
+function loadReportsFromAnalysesDir(analysesDir) {
+  if (!analysesDir || !import_node_fs2.default.existsSync(analysesDir)) return [];
+  const ignoredNames = /* @__PURE__ */ new Set(["readme.md", "license.md", "changelog.md", "contributing.md"]);
+  const candidates = [];
+  const scanOneDir = (dir, prefix) => {
+    try {
+      const entries = import_node_fs2.default.readdirSync(dir, { withFileTypes: true });
+      for (const ent of entries) {
+        if (!ent.isFile()) continue;
+        if (ent.name.startsWith(".")) continue;
+        if (!/\.(md|markdown)$/i.test(ent.name)) continue;
+        if (ignoredNames.has(ent.name.toLowerCase())) continue;
+        const fullPath = import_node_path2.default.join(dir, ent.name);
+        try {
+          const st = import_node_fs2.default.statSync(fullPath);
+          if (st.size > 2e6) continue;
+          candidates.push({
+            fullPath,
+            relPath: prefix ? `${prefix}/${ent.name}` : ent.name,
+            mtimeMs: st.mtimeMs,
+            size: st.size
+          });
+        } catch {
+        }
+      }
+    } catch {
+    }
+  };
+  scanOneDir(analysesDir, "");
+  const subReportsDir = import_node_path2.default.join(analysesDir, "reports");
+  if (import_node_fs2.default.existsSync(subReportsDir)) {
+    scanOneDir(subReportsDir, "reports");
+  }
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs || a.relPath.localeCompare(b.relPath));
+  const out = [];
+  for (const c of candidates) {
+    try {
+      const markdown = import_node_fs2.default.readFileSync(c.fullPath, "utf8");
+      const lines = markdown.split(/\r?\n/);
+      let title = "";
+      let summary = "";
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        if (!title && /^#\s+(.+)$/.test(line)) {
+          title = stripMdInline(line.replace(/^#\s+/, ""));
+          continue;
+        }
+        if (!summary && /^>\s+(.+)$/.test(line)) {
+          summary = stripMdInline(line.replace(/^>\s+/, "")).slice(0, 180);
+          continue;
+        }
+        if (!summary && !line.startsWith("#") && !line.startsWith("|") && !line.startsWith("---") && !line.startsWith("***") && !line.startsWith("```") && !line.startsWith("- ") && !line.startsWith("* ")) {
+          summary = stripMdInline(line).slice(0, 180);
+        }
+        if (title && summary) break;
+      }
+      if (!title) title = prettifyFilename(import_node_path2.default.basename(c.fullPath)) || import_node_path2.default.basename(c.fullPath);
+      if (!summary) summary = `Markdown report from ${c.relPath}`;
+      const dateMatch = import_node_path2.default.basename(c.fullPath).match(/^(\d{4}-\d{2}-\d{2})/);
+      const created_at = dateMatch ? dateMatch[1] : new Date(c.mtimeMs).toISOString().slice(0, 10);
+      const report_type = inferReportType(c.relPath, title);
+      const tags = ["analyses-dir"];
+      if (c.relPath.startsWith("reports/")) tags.push("reports");
+      if (report_type.toLowerCase().includes("audit")) tags.push("audit");
+      if (report_type.toLowerCase().includes("playbook")) tags.push("subscriptions");
+      if (report_type.toLowerCase().includes("travel")) tags.push("travel");
+      out.push({
+        id: `FILE-${c.relPath.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+        title,
+        report_type,
+        created_at,
+        summary,
+        markdown,
+        tags,
+        source: "file",
+        file_path: c.fullPath,
+        file_name: c.relPath,
+        size_bytes: c.size
+      });
+    } catch {
+    }
+  }
+  return out;
+}
 function loadRawDataset(cfg) {
   const { datasetPath, isDemo } = resolveActiveDatasetPath(cfg);
   const raw = JSON.parse(import_node_fs2.default.readFileSync(datasetPath, "utf8"));
@@ -23034,9 +23135,29 @@ function buildLiveModel() {
     return { ...r, match_mode: r.match_mode || "substring", match_count: matches, match_total: r2(total) };
   });
   const topRawMerchants = [...merchStats.values()].map((m) => ({ ...m, sources: [...m.sources] })).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)).slice(0, 80);
+  const fileReports = !cfg.use_demo_data && cfg.analyses_dir ? loadReportsFromAnalysesDir(cfg.analyses_dir) : [];
+  const seenPaths = new Set(fileReports.map((r) => r.file_path).filter(Boolean));
+  const seenTitles = new Set(fileReports.map((r) => r.title.trim().toLowerCase()));
+  const mergedReports = [...fileReports];
+  for (const r of ov.llm_reports) {
+    if (!cfg.use_demo_data && r.id === "RPT-WELCOME" && (fileReports.length > 0 || ov.llm_reports.length > 1)) {
+      continue;
+    }
+    if (r.file_path && seenPaths.has(r.file_path)) continue;
+    if (seenTitles.has(r.title.trim().toLowerCase())) continue;
+    mergedReports.push({
+      ...r,
+      source: r.id === "RPT-WELCOME" ? "demo" : r.source || "saved"
+    });
+  }
+  const existingMetaReport = raw.meta?.report_path && import_node_fs2.default.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
+  const effectiveReportPath = existingMetaReport || fileReports[0]?.file_path || "";
   return {
     meta: {
       ...raw.meta || {},
+      report_path: effectiveReportPath,
+      analyses_dir: cfg.analyses_dir || "",
+      file_reports_count: fileReports.length,
       overrides_count: Object.keys(ov.tx_overrides).length,
       rules_count: rules.length,
       github_repo_url: GITHUB_REPO_URL,
@@ -23056,7 +23177,7 @@ function buildLiveModel() {
     amazon: raw.amazon || null,
     merchant_rules: rulesWithStats,
     top_merchants: topRawMerchants,
-    llm_reports: ov.llm_reports,
+    llm_reports: mergedReports,
     travel_intel: travelIntel,
     transactions: effectiveTxns
   };
@@ -23201,7 +23322,7 @@ function makeDashboardPayload(args = {}) {
 }
 var server = new McpServer({
   name: "household-finance",
-  version: "2.0.0"
+  version: "2.1.0"
 });
 server.registerResource(
   "Household Finance Workbench UI",
@@ -23686,37 +23807,44 @@ server.registerTool(
       }
       const raw = loadRawDataset(cfg);
       const ov = loadOverrides(raw);
-      const rpt = {
-        id: `RPT-${String(Date.now()).slice(-6)}`,
-        title,
-        report_type: args.report_type || "LLM Analysis",
-        created_at: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
-        summary: summary || markdown.slice(0, 160),
-        markdown,
-        tags: args.tags || ["gemini", "report"]
-      };
-      ov.llm_reports.unshift(rpt);
-      saveOverrides(ov);
+      const createdAt = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       let savedFile = "";
+      let relName = "";
       if (cfg.analyses_dir) {
         try {
           const rptDir = import_node_path2.default.join(cfg.analyses_dir, "reports");
           import_node_fs2.default.mkdirSync(rptDir, { recursive: true });
-          const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60);
-          savedFile = import_node_path2.default.join(rptDir, `${rpt.created_at}_${safeName}.md`);
-          import_node_fs2.default.writeFileSync(savedFile, `# ${rpt.title}
+          const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) || "report";
+          savedFile = import_node_path2.default.join(rptDir, `${createdAt}_${safeName}.md`);
+          relName = `reports/${createdAt}_${safeName}.md`;
+          import_node_fs2.default.writeFileSync(savedFile, `# ${title}
 
-> ${rpt.summary}
+> ${summary || markdown.slice(0, 160)}
 
-${rpt.markdown}
+${markdown}
 `, "utf8");
         } catch (e) {
           console.error("Failed to write report markdown to analyses_dir:", e);
         }
       }
+      const rpt = {
+        id: savedFile ? `FILE-${relName.replace(/[^a-zA-Z0-9_-]/g, "_")}` : `RPT-${String(Date.now()).slice(-6)}`,
+        title,
+        report_type: args.report_type || "LLM Analysis",
+        created_at: createdAt,
+        summary: summary || markdown.slice(0, 160),
+        markdown,
+        tags: args.tags || ["gemini", "report"],
+        source: savedFile ? "file" : "saved",
+        ...savedFile ? { file_path: savedFile, file_name: relName } : {}
+      };
+      if (!savedFile) {
+        ov.llm_reports.unshift(rpt);
+        saveOverrides(ov);
+      }
       const updated = makeDashboardPayload({ tab: "reports" });
       return {
-        content: [{ type: "text", text: `Saved LLM report "${rpt.title}" (id=${rpt.id})${savedFile ? ` and wrote ${savedFile}` : ""}.` }],
+        content: [{ type: "text", text: `Saved report "${rpt.title}"${savedFile ? ` to ${savedFile}` : ` (id=${rpt.id})`}.` }],
         structuredContent: { ok: true, report: rpt, file: savedFile, dashboard: updated }
       };
     }

@@ -160,6 +160,10 @@ interface LlmReport {
   summary: string;
   markdown: string;
   tags: string[];
+  source?: "file" | "saved" | "demo";
+  file_path?: string;
+  file_name?: string;
+  size_bytes?: number;
 }
 
 interface UserOverrides {
@@ -365,6 +369,132 @@ function resolveActiveDatasetPath(cfg: WorkspaceConfig): { datasetPath: string; 
     }
   }
   return { datasetPath: DEMO_DATA_PATH, isDemo: true };
+}
+
+function stripMdInline(s: string): string {
+  return s
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_`~]/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function prettifyFilename(fileName: string): string {
+  return fileName
+    .replace(/\.(md|markdown)$/i, "")
+    .replace(/^\d{4}-\d{2}-\d{2}[_-]?/, "")
+    .replace(/[_-]+/g, " ")
+    .trim();
+}
+
+function inferReportType(relPath: string, title: string): string {
+  const hay = `${relPath} ${title}`.toLowerCase();
+  if (hay.includes("cancel") || hay.includes("playbook")) return "Cancellation Playbook";
+  if (hay.includes("travel") || hay.includes("trip")) return "Travel Audit";
+  if (hay.includes("budget")) return "Budget Plan";
+  if (hay.includes("audit")) return "Audit Report";
+  if (hay.includes("summary")) return "Financial Summary";
+  if (relPath.startsWith("reports/")) return "Saved Report";
+  return "Analyses Report";
+}
+
+function loadReportsFromAnalysesDir(analysesDir: string): LlmReport[] {
+  if (!analysesDir || !fs.existsSync(analysesDir)) return [];
+  const ignoredNames = new Set(["readme.md", "license.md", "changelog.md", "contributing.md"]);
+  const candidates: Array<{ fullPath: string; relPath: string; mtimeMs: number; size: number }> = [];
+
+  const scanOneDir = (dir: string, prefix: string) => {
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const ent of entries) {
+        if (!ent.isFile()) continue;
+        if (ent.name.startsWith(".")) continue;
+        if (!/\.(md|markdown)$/i.test(ent.name)) continue;
+        if (ignoredNames.has(ent.name.toLowerCase())) continue;
+        const fullPath = path.join(dir, ent.name);
+        try {
+          const st = fs.statSync(fullPath);
+          if (st.size > 2_000_000) continue; // safety guard: skip >2MB files
+          candidates.push({
+            fullPath,
+            relPath: prefix ? `${prefix}/${ent.name}` : ent.name,
+            mtimeMs: st.mtimeMs,
+            size: st.size,
+          });
+        } catch { /* ignore unreadable file */ }
+      }
+    } catch { /* ignore unreadable dir */ }
+  };
+
+  scanOneDir(analysesDir, "");
+  const subReportsDir = path.join(analysesDir, "reports");
+  if (fs.existsSync(subReportsDir)) {
+    scanOneDir(subReportsDir, "reports");
+  }
+
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs || a.relPath.localeCompare(b.relPath));
+
+  const out: LlmReport[] = [];
+  for (const c of candidates) {
+    try {
+      const markdown = fs.readFileSync(c.fullPath, "utf8");
+      const lines = markdown.split(/\r?\n/);
+      let title = "";
+      let summary = "";
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        if (!title && /^#\s+(.+)$/.test(line)) {
+          title = stripMdInline(line.replace(/^#\s+/, ""));
+          continue;
+        }
+        if (!summary && /^>\s+(.+)$/.test(line)) {
+          summary = stripMdInline(line.replace(/^>\s+/, "")).slice(0, 180);
+          continue;
+        }
+        if (
+          !summary &&
+          !line.startsWith("#") &&
+          !line.startsWith("|") &&
+          !line.startsWith("---") &&
+          !line.startsWith("***") &&
+          !line.startsWith("```") &&
+          !line.startsWith("- ") &&
+          !line.startsWith("* ")
+        ) {
+          summary = stripMdInline(line).slice(0, 180);
+        }
+        if (title && summary) break;
+      }
+      if (!title) title = prettifyFilename(path.basename(c.fullPath)) || path.basename(c.fullPath);
+      if (!summary) summary = `Markdown report from ${c.relPath}`;
+
+      const dateMatch = path.basename(c.fullPath).match(/^(\d{4}-\d{2}-\d{2})/);
+      const created_at = dateMatch ? dateMatch[1] : new Date(c.mtimeMs).toISOString().slice(0, 10);
+      const report_type = inferReportType(c.relPath, title);
+      const tags = ["analyses-dir"];
+      if (c.relPath.startsWith("reports/")) tags.push("reports");
+      if (report_type.toLowerCase().includes("audit")) tags.push("audit");
+      if (report_type.toLowerCase().includes("playbook")) tags.push("subscriptions");
+      if (report_type.toLowerCase().includes("travel")) tags.push("travel");
+
+      out.push({
+        id: `FILE-${c.relPath.replace(/[^a-zA-Z0-9_-]/g, "_")}`,
+        title,
+        report_type,
+        created_at,
+        summary,
+        markdown,
+        tags,
+        source: "file",
+        file_path: c.fullPath,
+        file_name: c.relPath,
+        size_bytes: c.size,
+      });
+    } catch { /* ignore unreadable file */ }
+  }
+  return out;
 }
 
 function loadRawDataset(cfg: WorkspaceConfig) {
@@ -845,9 +975,33 @@ function buildLiveModel() {
     .sort((a, b) => Math.abs(b.total) - Math.abs(a.total))
     .slice(0, 80);
 
+  // Merge Markdown reports directly from configured analyses_dir (+ analyses_dir/reports) with saved in-app reports
+  const fileReports = !cfg.use_demo_data && cfg.analyses_dir ? loadReportsFromAnalysesDir(cfg.analyses_dir) : [];
+  const seenPaths = new Set(fileReports.map((r) => r.file_path).filter(Boolean));
+  const seenTitles = new Set(fileReports.map((r) => r.title.trim().toLowerCase()));
+  const mergedReports: LlmReport[] = [...fileReports];
+
+  for (const r of ov.llm_reports) {
+    if (!cfg.use_demo_data && r.id === "RPT-WELCOME" && (fileReports.length > 0 || ov.llm_reports.length > 1)) {
+      continue;
+    }
+    if (r.file_path && seenPaths.has(r.file_path)) continue;
+    if (seenTitles.has(r.title.trim().toLowerCase())) continue;
+    mergedReports.push({
+      ...r,
+      source: r.id === "RPT-WELCOME" ? "demo" : r.source || "saved",
+    });
+  }
+
+  const existingMetaReport = raw.meta?.report_path && fs.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
+  const effectiveReportPath = existingMetaReport || fileReports[0]?.file_path || "";
+
   return {
     meta: {
       ...(raw.meta || {}),
+      report_path: effectiveReportPath,
+      analyses_dir: cfg.analyses_dir || "",
+      file_reports_count: fileReports.length,
       overrides_count: Object.keys(ov.tx_overrides).length,
       rules_count: rules.length,
       github_repo_url: GITHUB_REPO_URL,
@@ -867,7 +1021,7 @@ function buildLiveModel() {
     amazon: raw.amazon || null,
     merchant_rules: rulesWithStats,
     top_merchants: topRawMerchants,
-    llm_reports: ov.llm_reports,
+    llm_reports: mergedReports,
     travel_intel: travelIntel,
     transactions: effectiveTxns,
   };
@@ -1046,7 +1200,7 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
 
 const server = new McpServer({
   name: "household-finance",
-  version: "2.0.0",
+  version: "2.1.0",
 });
 
 // UI Resource
@@ -1574,35 +1728,44 @@ server.registerTool(
       }
       const raw = loadRawDataset(cfg);
       const ov = loadOverrides(raw);
-      const rpt: LlmReport = {
-        id: `RPT-${String(Date.now()).slice(-6)}`,
-        title,
-        report_type: args.report_type || "LLM Analysis",
-        created_at: new Date().toISOString().slice(0, 10),
-        summary: summary || markdown.slice(0, 160),
-        markdown,
-        tags: args.tags || ["gemini", "report"],
-      };
-      ov.llm_reports.unshift(rpt);
-      saveOverrides(ov);
+      const createdAt = new Date().toISOString().slice(0, 10);
 
-      // Also save a Markdown file copy inside analyses_dir/reports if configured
+      // Save Markdown file inside analyses_dir/reports if configured so the Analyses directory is the source of truth
       let savedFile = "";
+      let relName = "";
       if (cfg.analyses_dir) {
         try {
           const rptDir = path.join(cfg.analyses_dir, "reports");
           fs.mkdirSync(rptDir, { recursive: true });
-          const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60);
-          savedFile = path.join(rptDir, `${rpt.created_at}_${safeName}.md`);
-          fs.writeFileSync(savedFile, `# ${rpt.title}\n\n> ${rpt.summary}\n\n${rpt.markdown}\n`, "utf8");
+          const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) || "report";
+          savedFile = path.join(rptDir, `${createdAt}_${safeName}.md`);
+          relName = `reports/${createdAt}_${safeName}.md`;
+          fs.writeFileSync(savedFile, `# ${title}\n\n> ${summary || markdown.slice(0, 160)}\n\n${markdown}\n`, "utf8");
         } catch (e) {
           console.error("Failed to write report markdown to analyses_dir:", e);
         }
       }
 
+      const rpt: LlmReport = {
+        id: savedFile ? `FILE-${relName.replace(/[^a-zA-Z0-9_-]/g, "_")}` : `RPT-${String(Date.now()).slice(-6)}`,
+        title,
+        report_type: args.report_type || "LLM Analysis",
+        created_at: createdAt,
+        summary: summary || markdown.slice(0, 160),
+        markdown,
+        tags: args.tags || ["gemini", "report"],
+        source: savedFile ? "file" : "saved",
+        ...(savedFile ? { file_path: savedFile, file_name: relName } : {}),
+      };
+      // Only store in overrides if analyses_dir wasn't configured or file write failed
+      if (!savedFile) {
+        ov.llm_reports.unshift(rpt);
+        saveOverrides(ov);
+      }
+
       const updated = makeDashboardPayload({ tab: "reports" });
       return {
-        content: [{ type: "text", text: `Saved LLM report "${rpt.title}" (id=${rpt.id})${savedFile ? ` and wrote ${savedFile}` : ""}.` }],
+        content: [{ type: "text", text: `Saved report "${rpt.title}"${savedFile ? ` to ${savedFile}` : ` (id=${rpt.id})`}.` }],
         structuredContent: { ok: true, report: rpt, file: savedFile, dashboard: updated },
       };
     }
