@@ -278,13 +278,16 @@ const SEED_DEMO_REPORTS: LlmReport[] = [
       "You are viewing synthetic sample data. Open ⚙ Setup & Data to point to your own Statements & Analyses folders, connect Gmail/Drive, and run deterministic + Gemini classification.",
     tags: ["setup", "guide"],
     markdown: `### Getting Started With Your Own Finances
-1. Open the **⚙ Setup & Data** tab (top bar) and enter:
-   - **Statements Folder**: directory containing your exported bank/credit card CSVs (AMEX, Apple Card, HSBC, Chase, Capital One, Citi, Discover, BofA, or generic CSVs).
-   - **Analyses Folder**: directory where processed datasets and Markdown audit reports will be saved.
+1. Open the **⚙ Setup & Data** tab (top bar) and configure your 3-folder workspace:
+   - **Report Name / Year**: e.g. \`2026\` (creates \`Analyses/2026/\` and appears in the Topbar dropdown so you can switch between annual reports).
+   - **Statements Root Folder**: directory containing your bank/credit card CSVs organized per year (\`Statements/2025/\`, \`Statements/2026/\`) or flat CSVs (AMEX, Apple Card, HSBC, Chase, Capital One, Citi, Discover, BofA, or generic CSVs).
+   - **Analyses Root Folder**: directory holding your per-year/named report folders (\`audit_dataset.json\`, \`transaction_overrides.json\`, and Markdown reports rendered live in the **Reports** tab).
+   - **Shared Config Folder (optional)**: defaults automatically to sibling \`Config/\` holding cross-year \`categories.json\` (customizable breakdown categories & sublevels) and \`merchant_rules.json\` (Substring & Regex rules + tags applied during processing).
    - **Home City / Region Keywords**: e.g. \`SEATTLE, BELLEVUE, WA\` so Travel Intelligence separates local dining/Ubers from away-from-home trips.
-2. Click **🔄 Reprocess Statements Now** to run the **Stage 1 Deterministic Pipeline** (vendor unmasking, regex & substring merchant rules, category classification, recurring subscription detection, and trip detection).
-3. Click **🤖 Classify Unmapped with Gemini** to classify any remaining cryptic or unmapped merchants (e.g., PayPal, Square, Checks) and save reusable **Substring or Regex Merchant Rules**.
-4. *(Optional)* Enable **Gmail** (uses the official Antigravity Gmail plugin) for receipt verification & cancellation drafts, and **Google Drive** for backing up your analyses.`,
+2. Click **🔄 Reprocess Statements Now** to run the **Stage 1 Deterministic Pipeline** using your cross-year \`Config/\` rules while preserving any localized expense edits & notes.
+3. Click **🤖 Classify Unmapped with Gemini** to classify remaining cryptic merchants and save reusable **Substring or Regex Merchant Rules** (with custom \`#tags\`).
+4. Explore **Breakdowns → 🏪 By Vendor** for vendor visit frequency & spend, click **Edit** on any row in **Purchases** to recategorize a specific expense or attach localized notes/tags, and customize breakdown categories in **Rules & Categories**.
+5. *(Optional)* Enable **Gmail** (uses the official Antigravity Gmail plugin) for receipt verification & cancellation drafts, and **Google Drive** for backing up your analyses & \`Config/\`.`,
   },
 ];
 
