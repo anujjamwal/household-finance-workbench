@@ -236,6 +236,12 @@ const state = {
   selectedReportId: "" as string,
   reportSearch: "",
   reprocessing: false,
+  tableSort: {
+    trips: { col: "start_date", dir: "asc" as "asc" | "desc" },
+    subs: { col: "run_rate_2027", dir: "desc" as "asc" | "desc" },
+    rules: { col: "match_total", dir: "desc" as "asc" | "desc" },
+    rawMerchants: { col: "total", dir: "desc" as "asc" | "desc" },
+  },
   txFilters: {
     search: "",
     tier: "ALL",
@@ -272,6 +278,31 @@ const esc = (s: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+
+function sortByCol<T>(rows: T[], col: string, dir: "asc" | "desc", getter: (row: T, col: string) => string | number): T[] {
+  const factor = dir === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const va = getter(a, col);
+    const vb = getter(b, col);
+    if (typeof va === "number" && typeof vb === "number") return (va - vb) * factor;
+    return String(va ?? "").localeCompare(String(vb ?? ""), undefined, { numeric: true, sensitivity: "base" }) * factor;
+  });
+}
+
+function thSort(table: string, col: string, label: string, activeCol: string, activeDir: "asc" | "desc", isNum = false): string {
+  const isActive = activeCol === col;
+  const arrow = isActive ? (activeDir === "asc" ? " ▲" : " ▼") : " ⇅";
+  return `<th class="${isNum ? "num " : ""}th-sort${isActive ? " active" : ""}" data-sort-table="${esc(table)}" data-sort-col="${esc(col)}" title="Sort by ${esc(label)}">${esc(label)}<span class="sort-ind">${arrow}</span></th>`;
+}
+
+function thTxSort(col: string, label: string, isNum = false): string {
+  const cur = state.txFilters.sort;
+  const isAsc = cur === `${col}_asc`;
+  const isDesc = cur === `${col}_desc`;
+  const isActive = isAsc || isDesc;
+  const arrow = isActive ? (isAsc ? " ▲" : " ▼") : " ⇅";
+  return `<th class="${isNum ? "num " : ""}th-sort${isActive ? " active" : ""}" data-tx-sort-col="${esc(col)}" title="Sort by ${esc(label)}">${esc(label)}<span class="sort-ind">${arrow}</span></th>`;
+}
 
 function renderSimpleMarkdown(md: string): string {
   const lines = md.replace(/\r\n/g, "\n").split("\n");
@@ -892,6 +923,19 @@ function renderTrips(): string {
       <div style="margin-top:10px;display:flex;justify-content:flex-end;"><button id="tr-save" class="btn btn-primary btn-sm">Save Trip &amp; Re-Run Travel Intelligence</button></div>
     </div>` : "";
 
+  const tripSort = state.tableSort.trips;
+  const sortedTrips = sortByCol(ti.trips, tripSort.col, tripSort.dir, (tr, c) => {
+    if (c === "name") return tr.name;
+    if (c === "start_date") return tr.start_date;
+    if (c === "airfare") return tr.airfare || 0;
+    if (c === "lodging") return tr.lodging || 0;
+    if (c === "rental_rail_ins") return tr.rental_rail_ins || 0;
+    if (c === "uber_transit") return tr.uber_transit || 0;
+    if (c === "food_groc") return (tr.in_trip_dining || 0) + (tr.in_trip_groceries || 0);
+    if (c === "in_trip_local") return tr.in_trip_local || 0;
+    return tr.total_spend || 0;
+  });
+
   return `
     <div class="grid-kpi">
       <div class="card"><div class="kpi-label">Trips Tracked</div><div class="kpi-val">${ti.trips_count}</div><div class="kpi-sub">Date-window + location + passenger</div></div>
@@ -918,12 +962,22 @@ function renderTrips(): string {
     ${tripForm}
 
     <div class="card">
-      <div class="card-title"><span>Trip-by-Trip True Cost Breakdown</span></div>
+      <div class="card-title"><span>Trip-by-Trip True Cost Breakdown</span><span class="kpi-sub">Click any column header to sort</span></div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Trip &amp; Dates</th><th class="num">Flights</th><th class="num">Hotels</th><th class="num">Rental/Rail/Ins</th><th class="num">Rides</th><th class="num">Food/Groc</th><th class="num">Local</th><th class="num">True Total</th><th>Actions</th></tr></thead>
+          <thead><tr>
+            ${thSort("trips", "start_date", "Trip & Dates", tripSort.col, tripSort.dir)}
+            ${thSort("trips", "airfare", "Flights", tripSort.col, tripSort.dir, true)}
+            ${thSort("trips", "lodging", "Hotels", tripSort.col, tripSort.dir, true)}
+            ${thSort("trips", "rental_rail_ins", "Rental/Rail/Ins", tripSort.col, tripSort.dir, true)}
+            ${thSort("trips", "uber_transit", "Rides", tripSort.col, tripSort.dir, true)}
+            ${thSort("trips", "food_groc", "Food/Groc", tripSort.col, tripSort.dir, true)}
+            ${thSort("trips", "in_trip_local", "Local", tripSort.col, tripSort.dir, true)}
+            ${thSort("trips", "total_spend", "True Total", tripSort.col, tripSort.dir, true)}
+            <th>Actions</th>
+          </tr></thead>
           <tbody>
-            ${ti.trips.map((tr) => `
+            ${sortedTrips.map((tr) => `
               <tr>
                 <td>
                   <strong>✈ ${esc(tr.name)}</strong> <span class="badge badge-muted">${tr.tx_count}</span>
@@ -994,7 +1048,15 @@ function renderSubscriptions(): string {
       <div style="margin-top:10px;display:flex;justify-content:flex-end;"><button id="ns-save" class="btn btn-primary btn-sm">Save Subscription</button></div>
     </div>` : "";
 
-  const rows = filtered.map((s) => `
+  const subSort = state.tableSort.subs;
+  const sortedSubs = sortByCol(filtered, subSort.col, subSort.dir, (s, c) => {
+    if (c === "name") return s.name;
+    if (c === "status") return s.status;
+    if (c === "flag") return s.flag || "";
+    return s.run_rate_2027 || 0;
+  });
+
+  const rows = sortedSubs.map((s) => `
     <tr>
       <td>
         <strong>${esc(s.name)}</strong>
@@ -1035,7 +1097,13 @@ function renderSubscriptions(): string {
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Subscription</th><th>Status</th><th class="num">Annual/yr</th><th>Audit Finding &amp; Cancellation Info</th><th>Cancellation Workflow</th></tr></thead>
+          <thead><tr>
+            ${thSort("subs", "name", "Subscription", subSort.col, subSort.dir)}
+            ${thSort("subs", "status", "Status", subSort.col, subSort.dir)}
+            ${thSort("subs", "run_rate_2027", "Annual/yr", subSort.col, subSort.dir, true)}
+            ${thSort("subs", "flag", "Audit Finding & Cancellation Info", subSort.col, subSort.dir)}
+            <th>Cancellation Workflow</th>
+          </tr></thead>
           <tbody>${rows || `<tr><td colspan="5" class="empty-state">No matching subscriptions</td></tr>`}</tbody>
         </table>
       </div>
@@ -1116,9 +1184,13 @@ function renderTransactions(): string {
         </select>
         <select id="tx-sort" class="select">
           <option value="date_desc" ${f.sort === "date_desc" ? "selected" : ""}>Newest First</option>
+          <option value="date_asc" ${f.sort === "date_asc" ? "selected" : ""}>Oldest First</option>
           <option value="amount_desc" ${f.sort === "amount_desc" ? "selected" : ""}>Largest First</option>
           <option value="amount_asc" ${f.sort === "amount_asc" ? "selected" : ""}>Credits / Smallest</option>
-          <option value="date_asc" ${f.sort === "date_asc" ? "selected" : ""}>Oldest First</option>
+          <option value="merchant_asc" ${f.sort === "merchant_asc" ? "selected" : ""}>Merchant (A–Z)</option>
+          <option value="merchant_desc" ${f.sort === "merchant_desc" ? "selected" : ""}>Merchant (Z–A)</option>
+          <option value="category_asc" ${f.sort === "category_asc" ? "selected" : ""}>Category (A–Z)</option>
+          <option value="account_asc" ${f.sort === "account_asc" ? "selected" : ""}>Account (A–Z)</option>
         </select>
         <button id="tx-reset" class="btn btn-sm">Reset</button>
       </div>
@@ -1143,7 +1215,14 @@ function renderTransactions(): string {
 
       <div class="table-wrap" style="margin-top:10px;max-height:480px;overflow-y:auto;">
         <table>
-          <thead><tr><th>Date</th><th>Merchant</th><th>Account</th><th>Category &amp; Tier</th><th class="num">Amount</th><th>Edit</th></tr></thead>
+          <thead><tr>
+            ${thTxSort("date", "Date")}
+            ${thTxSort("merchant", "Merchant")}
+            ${thTxSort("account", "Account")}
+            ${thTxSort("category", "Category & Tier")}
+            ${thTxSort("amount", "Amount", true)}
+            <th>Edit</th>
+          </tr></thead>
           <tbody>${rows || `<tr><td colspan="6" class="empty-state">No matching transactions</td></tr>`}</tbody>
         </table>
       </div>
@@ -1167,6 +1246,23 @@ function renderMerchants(): string {
   const rawList = d.top_merchants.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.canonical_merchant.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
   const unmappedList = unmapped.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.unmasked_merchant.toLowerCase().includes(q));
   const er = state.editingRule || { pattern: "", match_mode: "substring", canonical_name: "", tier: "1. Core Household Living", category: d.facets.categories[0] || "", is_subscription: false, notes: "" };
+  const ruleSort = state.tableSort.rules;
+  const sortedRules = sortByCol(rules, ruleSort.col, ruleSort.dir, (r, c) => {
+    if (c === "canonical_name") return r.canonical_name;
+    if (c === "category") return r.category || "";
+    return r.match_total || 0;
+  });
+  const rmSort = state.tableSort.rawMerchants;
+  const sortedRawList = sortByCol(rawList, rmSort.col, rmSort.dir, (m, c) => {
+    if (c === "raw_merchant") return m.raw_merchant;
+    if (c === "category") return m.category || "";
+    return m.total || 0;
+  });
+  const sortedUnmappedList = sortByCol(unmappedList, rmSort.col, rmSort.dir, (m, c) => {
+    if (c === "raw_merchant") return m.raw_merchant;
+    if (c === "category") return m.unmasked_merchant || "";
+    return m.total || 0;
+  });
 
   return `
     <div class="card">
@@ -1215,9 +1311,14 @@ function renderMerchants(): string {
         <div class="card-title"><span>Active Rules (${rules.length})</span><span class="kpi-sub">Deterministic Stage 1 (Substring &amp; Regex)</span></div>
         <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
           <table>
-            <thead><tr><th>Pattern → Canonical</th><th>Assigned Category</th><th class="num">Matches</th><th>Actions</th></tr></thead>
+            <thead><tr>
+              ${thSort("rules", "canonical_name", "Pattern → Canonical", ruleSort.col, ruleSort.dir)}
+              ${thSort("rules", "category", "Assigned Category", ruleSort.col, ruleSort.dir)}
+              ${thSort("rules", "match_total", "Matches", ruleSort.col, ruleSort.dir, true)}
+              <th>Actions</th>
+            </tr></thead>
             <tbody>
-              ${rules.map((r) => `<tr>
+              ${sortedRules.map((r) => `<tr>
                 <td>
                   <span class="badge ${r.match_mode === "regex" ? "badge-purple" : "badge-muted"}">${r.match_mode === "regex" ? "REGEX" : "SUBSTR"}</span>
                   <strong class="mono">${esc(r.pattern)}</strong> → <strong>${esc(r.canonical_name)}</strong>
@@ -1245,16 +1346,21 @@ function renderMerchants(): string {
         </div>
         <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
           <table>
-            <thead><tr><th>Raw Statement String</th><th>Status / Category</th><th class="num">Total</th><th>Map</th></tr></thead>
+            <thead><tr>
+              ${thSort("rawMerchants", "raw_merchant", "Raw Statement String", rmSort.col, rmSort.dir)}
+              ${thSort("rawMerchants", "category", "Status / Category", rmSort.col, rmSort.dir)}
+              ${thSort("rawMerchants", "total", "Total", rmSort.col, rmSort.dir, true)}
+              <th>Map</th>
+            </tr></thead>
             <tbody>
               ${state.merchantListMode === "unmapped"
-                ? (unmappedList.map((m) => `<tr>
+                ? (sortedUnmappedList.map((m) => `<tr>
                     <td><div class="mono" style="font-size:11px;">${esc(m.raw_merchant)}</div><div class="kpi-sub">Unmasked: ${esc(m.unmasked_merchant)} • ${m.accounts.join(", ")}</div></td>
                     <td><span class="badge badge-danger">Needs LLM / Rule</span><div class="kpi-sub">${m.sample_dates.join(", ")}</div></td>
                     <td class="num mono">${fmt(m.total, 0)}<div class="kpi-sub">${m.count}x</div></td>
                     <td><button class="btn btn-sm" data-prefill-unmapped="${esc(m.raw_merchant)}">Map</button></td>
                   </tr>`).join("") || `<tr><td colspan="4" class="empty-state">🎉 Zero unmapped merchants — 100% categorized!</td></tr>`)
-                : rawList.map((m) => `<tr>
+                : sortedRawList.map((m) => `<tr>
                     <td><div class="mono" style="font-size:11px;">${esc(m.raw_merchant)}</div><div class="kpi-sub">${m.mapped_by_rule ? `<span class="badge badge-ok">→ ${esc(m.canonical_merchant)}</span>` : m.classification_source || "deterministic"} • ${m.sources.join(", ")}</div></td>
                     <td>${esc(m.category)}</td>
                     <td class="num mono">${fmt(m.total, 0)}<div class="kpi-sub">${m.count}x</div></td>
@@ -1727,6 +1833,67 @@ function bindMainEvents() {
   main.querySelectorAll<HTMLElement>("[data-jump]").forEach((el) => el.addEventListener("click", () => { state.tab = el.dataset.jump!; renderAll(); }));
   main.querySelectorAll<HTMLElement>("[data-chart]").forEach((el) => el.addEventListener("click", () => { state.chartMode = el.dataset.chart as any; renderMain(); }));
   main.querySelectorAll<HTMLElement>("[data-open-url]").forEach((el) => el.addEventListener("click", () => openExternalLink(el.dataset.openUrl!)));
+
+  // Column Sorting Handlers (all workbench tables + server-side Purchases table + Markdown report tables)
+  main.querySelectorAll<HTMLElement>("[data-sort-table]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const tbl = th.dataset.sortTable as keyof typeof state.tableSort;
+      const col = th.dataset.sortCol!;
+      const cur = state.tableSort[tbl];
+      if (!cur) return;
+      if (cur.col === col) cur.dir = cur.dir === "asc" ? "desc" : "asc";
+      else {
+        cur.col = col;
+        cur.dir = ["name", "start_date", "status", "flag", "canonical_name", "category", "raw_merchant"].includes(col) ? "asc" : "desc";
+      }
+      renderMain();
+    });
+  });
+
+  main.querySelectorAll<HTMLElement>("[data-tx-sort-col]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const col = th.dataset.txSortCol!;
+      const cur = state.txFilters.sort;
+      const defaultDir = col === "date" || col === "amount" ? "desc" : "asc";
+      if (cur === `${col}_desc`) state.txFilters.sort = `${col}_asc`;
+      else if (cur === `${col}_asc`) state.txFilters.sort = `${col}_desc`;
+      else state.txFilters.sort = `${col}_${defaultDir}`;
+      state.txFilters.offset = 0;
+      runTxnQuery();
+    });
+  });
+
+  // Enable click-to-sort on Markdown report tables too
+  main.querySelectorAll<HTMLTableElement>(".report-body table").forEach((tbl) => {
+    const ths = Array.from(tbl.querySelectorAll("thead th"));
+    ths.forEach((th, colIdx) => {
+      th.classList.add("th-sort");
+      th.title = "Click to sort column";
+      th.addEventListener("click", () => {
+        const tbody = tbl.querySelector("tbody");
+        if (!tbody) return;
+        const nextDir = th.dataset.dir === "asc" ? "desc" : "asc";
+        ths.forEach((h) => { h.removeAttribute("data-dir"); h.classList.remove("active"); });
+        th.dataset.dir = nextDir;
+        th.classList.add("active");
+        const rows = Array.from(tbody.querySelectorAll("tr"));
+        const parseCell = (td: Element | undefined) => {
+          const txt = (td?.textContent || "").trim();
+          const numStr = txt.replace(/[$,%+\s]/g, "").replace(/^\((.+)\)$/, "-$1");
+          if (/^-?\d+(\.\d+)?$/.test(numStr)) return Number(numStr);
+          return txt.toLowerCase();
+        };
+        const factor = nextDir === "asc" ? 1 : -1;
+        rows.sort((a, b) => {
+          const va = parseCell(a.children[colIdx]);
+          const vb = parseCell(b.children[colIdx]);
+          if (typeof va === "number" && typeof vb === "number") return (va - vb) * factor;
+          return String(va).localeCompare(String(vb), undefined, { numeric: true }) * factor;
+        });
+        rows.forEach((r) => tbody.appendChild(r));
+      });
+    });
+  });
 
   // Travel Intelligence events
   const handleToggleRollup = async () => {

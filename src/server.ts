@@ -1126,7 +1126,25 @@ function filterTransactions(
       sorted.sort((a, b) => a.amount - b.amount);
       break;
     case "date_asc":
-      sorted.sort((a, b) => a.date.localeCompare(b.date));
+      sorted.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+      break;
+    case "merchant_asc":
+      sorted.sort((a, b) => a.canonical_merchant.localeCompare(b.canonical_merchant));
+      break;
+    case "merchant_desc":
+      sorted.sort((a, b) => b.canonical_merchant.localeCompare(a.canonical_merchant));
+      break;
+    case "account_asc":
+      sorted.sort((a, b) => a.account.localeCompare(b.account));
+      break;
+    case "account_desc":
+      sorted.sort((a, b) => b.account.localeCompare(a.account));
+      break;
+    case "category_asc":
+      sorted.sort((a, b) => a.category.localeCompare(b.category));
+      break;
+    case "category_desc":
+      sorted.sort((a, b) => b.category.localeCompare(a.category));
       break;
     default:
       sorted.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
@@ -1309,7 +1327,20 @@ server.registerTool(
       classification_status: z.enum(["ALL", "rule", "deterministic", "llm", "manual", "unmapped"]).optional(),
       min_amount: z.number().optional(),
       max_amount: z.number().optional(),
-      sort: z.enum(["date_desc", "date_asc", "amount_desc", "amount_asc"]).optional(),
+      sort: z
+        .enum([
+          "date_desc",
+          "date_asc",
+          "amount_desc",
+          "amount_asc",
+          "merchant_asc",
+          "merchant_desc",
+          "account_asc",
+          "account_desc",
+          "category_asc",
+          "category_desc",
+        ])
+        .optional(),
       limit: z.number().int().min(1).max(250).optional(),
       offset: z.number().int().min(0).optional(),
     },

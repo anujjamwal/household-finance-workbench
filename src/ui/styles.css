@@ -320,6 +320,26 @@ th {
   position: sticky;
   top: 0;
 }
+th.th-sort {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.12s, background 0.12s;
+}
+th.th-sort:hover {
+  color: var(--tx-1);
+  background: var(--bg-3);
+}
+th.th-sort.active {
+  color: var(--accent);
+}
+th.th-sort .sort-ind {
+  font-size: 9px;
+  opacity: 0.55;
+  margin-left: 3px;
+}
+th.th-sort.active .sort-ind {
+  opacity: 1;
+}
 tr:last-child td { border-bottom: none; }
 tr:hover td { background: var(--bg-2); }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
