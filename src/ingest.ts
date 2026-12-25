@@ -1,12 +1,47 @@
 // Deterministic Multi-Bank CSV Statement Ingestion & Reprocessing Engine
 // Supports AMEX, Apple Card, HSBC Checking, HSBC Credit Cards, Chase, Capital One, Citi, Discover, BofA & generic bank/card CSVs.
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { classifyDeterministic, GENERIC_CANCEL_META, unmaskVendor } from "./classifier.js";
 
+export interface LocalizedTxOverride {
+  tx_id: string;
+  tier?: string;
+  category?: string;
+  canonical_merchant?: string;
+  notes?: string;
+  trip_id?: string;
+  source?: "manual" | "llm";
+  updated_at?: string;
+}
+
+export function computeStableTxId(input: {
+  source: string;
+  account: string;
+  date: string;
+  amount: number;
+  merchant: string;
+  refId?: string;
+  occurrence?: number;
+}): string {
+  const cents = Math.round((Number(input.amount) || 0) * 100);
+  const key = [
+    (input.source || "").trim().toUpperCase(),
+    (input.account || "").trim().toUpperCase(),
+    (input.date || "").trim(),
+    String(cents),
+    (input.merchant || "").trim().toUpperCase().replace(/\s+/g, " "),
+    input.refId ? `REF:${input.refId.trim()}` : `OCC:${input.occurrence ?? 1}`,
+  ].join("|");
+  const digest = crypto.createHash("sha256").update(key).digest("hex").slice(0, 12);
+  return `TX-${digest}`;
+}
+
 export interface IngestedTxn {
   id: string;
+  ref_id?: string;
   date: string;
   ym: string;
   account: string;
@@ -27,6 +62,15 @@ export interface IngestedTxn {
   flow: "outflow" | "inflow" | "credit";
   classification_source: "rule" | "deterministic" | "llm" | "manual" | "unmapped";
   confidence: "high" | "medium" | "low";
+  notes?: string;
+  user_override?: {
+    tier?: string;
+    category?: string;
+    canonical_merchant?: string;
+    notes?: string;
+    trip_id?: string;
+    updated_at?: string;
+  };
 }
 
 // RFC-4180 compliant CSV parser (handles quoted commas & embedded newlines)
@@ -125,7 +169,8 @@ export interface IngestSummary {
 export function ingestStatementsFolder(
   statementsDir: string,
   analysesDir?: string,
-  homeKeywords: string[] = []
+  homeKeywords: string[] = [],
+  reportName?: string
 ): IngestSummary {
   const files = findCsvFiles(statementsDir);
   if (files.length === 0) {
@@ -133,8 +178,20 @@ export function ingestStatementsFolder(
   }
 
   const dedup = new Set<string>();
+  const occCounts = new Map<string, number>();
   const txns: IngestedTxn[] = [];
-  let seq = 1;
+
+  // Preserve any localized category overrides & notes saved in analyses_dir/transaction_overrides.json
+  let localizedOverrides: Record<string, LocalizedTxOverride> = {};
+  if (analysesDir) {
+    const ovFile = path.join(analysesDir, "transaction_overrides.json");
+    try {
+      if (fs.existsSync(ovFile)) {
+        const parsed = JSON.parse(fs.readFileSync(ovFile, "utf8"));
+        localizedOverrides = parsed?.overrides || parsed || {};
+      }
+    } catch { /* ignore unreadable overrides */ }
+  }
 
   for (const filePath of files) {
     const baseName = path.basename(filePath);
@@ -175,6 +232,7 @@ export function ingestStatementsFolder(
       let uberZip = "";
       let foreignSpend = "";
       let cityState = "";
+      let refId = "";
       let flow: "outflow" | "inflow" | "credit" = "outflow";
 
       if (isAmex) {
@@ -188,6 +246,7 @@ export function ingestStatementsFolder(
         cityState = (r[idxOf("City/State")] || "").replace(/\s+/g, " ").trim();
         const ext = (r[idxOf("Extended Details")] || "").replace(/\s+/g, " ").trim();
         const ref = (r[idxOf("Reference")] || "").trim();
+        refId = ref;
 
         if (!dateIso || !merchant || INTERNAL_CC_PAYMENT_RX.test(merchant)) continue;
         const dKey = `AMEX|${dateIso}|${merchant}|${amount}|${ref}`;
@@ -281,6 +340,19 @@ export function ingestStatementsFolder(
         dedup.add(dKey);
       }
 
+      const occKey = `${source}|${account}|${dateIso}|${Math.round(amount * 100)}|${merchant.toUpperCase()}`;
+      const occ = (occCounts.get(occKey) || 0) + 1;
+      occCounts.set(occKey, occ);
+      const stableId = computeStableTxId({
+        source,
+        account,
+        date: dateIso,
+        amount,
+        merchant,
+        refId: refId || undefined,
+        occurrence: occ,
+      });
+
       const cls = classifyDeterministic({
         raw_merchant: merchant,
         amex_category: amexCat,
@@ -291,8 +363,10 @@ export function ingestStatementsFolder(
         passenger: passenger || undefined,
       });
 
+      const existingOv = localizedOverrides[stableId];
       txns.push({
-        id: `T${String(seq++).padStart(4, "0")}`,
+        id: stableId,
+        ...(refId ? { ref_id: refId } : {}),
         date: dateIso,
         ym: dateIso.slice(0, 7),
         account,
@@ -306,13 +380,15 @@ export function ingestStatementsFolder(
         ...(foreignSpend ? { foreign_spend: foreignSpend } : {}),
         ...(cityState ? { city_state: cityState } : {}),
         tags: cls.tags,
-        tier: cls.tier,
-        category: cls.category,
+        tier: existingOv?.tier || cls.tier,
+        category: existingOv?.category || cls.category,
         subcategory: amexCat || appleCat || cls.category,
         amount,
         flow,
-        classification_source: cls.classification_source,
-        confidence: cls.confidence,
+        classification_source: existingOv?.category ? (existingOv.source || "manual") : cls.classification_source,
+        confidence: existingOv?.category ? "high" : cls.confidence,
+        ...(existingOv?.notes ? { notes: existingOv.notes } : {}),
+        ...(existingOv ? { user_override: { ...existingOv } } : {}),
       });
     }
   }
@@ -473,7 +549,8 @@ export function ingestStatementsFolder(
   const dataset = {
     meta: {
       household: "Household Finance Workbench",
-      period: minDate && maxDate ? `${minDate} – ${maxDate}` : "Loaded Statements",
+      report_name: reportName || "",
+      period: minDate && maxDate ? `${minDate} – ${maxDate}` : reportName || "Loaded Statements",
       generated: new Date().toISOString().slice(0, 10),
       verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"})`,
       itemized_coverage_pct: 100,
@@ -520,7 +597,7 @@ export function ingestStatementsFolder(
     fs.mkdirSync(analysesDir, { recursive: true });
     fs.writeFileSync(path.join(analysesDir, "audit_dataset.json"), JSON.stringify(dataset, null, 2), "utf8");
     const md = [
-      `# Household Financial Summary (${dataset.meta.period})`,
+      `# ${reportName ? `${reportName} ` : ""}Household Financial Summary (${dataset.meta.period})`,
       ``,
       `- **Statements Processed:** ${files.length} CSV file(s) from \`${statementsDir}\``,
       `- **Total Transactions:** ${txns.length} (${detCount} deterministic, ${unmappedCount} unmapped/needs LLM review)`,

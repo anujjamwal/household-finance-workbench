@@ -7,6 +7,7 @@ import { z } from "zod";
 
 interface Txn {
   id: string;
+  legacy_id?: string;
   date: string;
   ym: string;
   account: string;
@@ -26,6 +27,7 @@ interface Txn {
   confidence?: string;
   base_tier?: string;
   base_category?: string;
+  original_category?: string;
   tier: string;
   category: string;
   subcategory: string;
@@ -33,6 +35,8 @@ interface Txn {
   flow: string;
   mapped_by_rule?: string;
   overridden?: boolean;
+  notes?: string;
+  override_updated_at?: string;
   trip_id?: string;
   trip_name?: string;
   trip_match_reason?: string;
@@ -160,9 +164,21 @@ interface LlmReport {
   size_bytes?: number;
 }
 
+interface DiscoveredReportDir {
+  name: string;
+  label: string;
+  dir: string;
+  has_dataset: boolean;
+  report_files_count: number;
+  updated_at: string;
+  is_root?: boolean;
+}
+
 interface WorkspaceConfig {
   statements_dir: string;
   analyses_dir: string;
+  active_report_name?: string;
+  statements_year?: string;
   custom_dataset_path?: string;
   home_city_keywords: string[];
   home_zips: string[];
@@ -192,6 +208,11 @@ interface DashboardPayload {
     itemized_coverage_pct: number;
     report_path?: string;
     analyses_dir?: string;
+    active_report_name?: string;
+    effective_statements_dir?: string;
+    effective_statements_year?: string;
+    available_reports?: DiscoveredReportDir[];
+    available_statement_years?: string[];
     file_reports_count?: number;
     overrides_count?: number;
     rules_count?: number;
@@ -433,7 +454,7 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => el.classList.remove("show"), 3600);
 }
 
-const app = new App({ name: "Household Finance Workbench", version: "2.2.0" }, {});
+const app = new App({ name: "Household Finance Workbench", version: "2.3.0" }, {});
 
 async function askGemini(prompt: string) {
   if (!prompt.trim()) return;
@@ -1123,12 +1144,17 @@ function renderTransactions(): string {
 
   const rows = (res.transactions || []).map((t) => `
     <tr>
-      <td class="mono" style="white-space:nowrap">${esc(t.date)}</td>
+      <td class="mono" style="white-space:nowrap">
+        <div>${esc(t.date)}</div>
+        <div class="kpi-sub" style="font-size:10px;opacity:0.75;">${esc(t.id)}</div>
+      </td>
       <td>
         <strong>${esc(t.canonical_merchant)}</strong>
         ${t.trip_name ? ` <span class="badge badge-info">✈ ${esc(t.trip_name)}</span>` : ""}
         ${t.classification_source === "unmapped" ? ` <span class="badge badge-danger">Needs LLM</span>` : t.classification_source === "rule" ? ` <span class="badge badge-ok">Rule</span>` : ""}
+        ${t.notes ? ` <span class="badge badge-info" title="${esc(t.notes)}">📝 Note</span>` : ""}
         ${(t.tags || []).filter((tg) => tg !== "travel-trip" && tg !== "needs-llm-review").slice(0, 2).map((tg) => ` <span class="badge badge-muted">#${esc(tg)}</span>`).join("")}
+        ${t.notes ? `<div class="kpi-sub" style="color:var(--c-info);margin-top:2px;">📝 ${esc(t.notes)}</div>` : ""}
         ${t.canonical_merchant !== t.raw_merchant ? `<div class="kpi-sub">Raw: ${esc(t.raw_merchant)}</div>` : ""}
         ${t.passenger ? `<div class="kpi-sub">Passenger: <strong>${esc(t.passenger)}</strong></div>` : ""}
         ${t.foreign_spend ? `<div class="kpi-sub">FX: ${esc(t.foreign_spend)}</div>` : ""}
@@ -1136,11 +1162,11 @@ function renderTransactions(): string {
       </td>
       <td>${esc(t.account)}<div class="kpi-sub">${esc(t.who)}</div></td>
       <td>
-        <div>${esc(t.category)} ${t.overridden ? `<span class="badge badge-purple">Edited</span>` : ""}</div>
-        <div class="kpi-sub">${t.reclassified_to_travel && t.base_category ? `Base: ${esc(t.base_category)}` : esc(t.tier)}</div>
+        <div>${esc(t.category)} ${t.overridden ? `<span class="badge badge-purple" title="${t.original_category ? `Original: ${esc(t.original_category)}` : "Localized override"}">Edited</span>` : ""}</div>
+        <div class="kpi-sub">${t.reclassified_to_travel && t.base_category ? `Base: ${esc(t.base_category)}` : t.overridden && t.original_category && t.original_category !== t.category ? `Was: ${esc(t.original_category)}` : esc(t.tier)}</div>
       </td>
       <td class="num mono" style="color:${t.flow === "inflow" || t.amount < 0 ? "var(--c-success)" : "var(--tx-1)"}"><strong>${t.flow === "inflow" ? "+" : ""}${fmt(t.amount, 2)}</strong>${t.flow === "inflow" ? `<div class="kpi-sub" style="color:var(--c-success)">Inflow</div>` : ""}</td>
-      <td><button class="btn btn-sm" data-recat-id="${esc(t.id)}">Categorize</button></td>
+      <td><button class="btn btn-sm" data-recat-id="${esc(t.id)}">${t.overridden || t.notes ? "Edit ✎" : "Edit"}</button></td>
     </tr>`).join("");
 
   const hasPrev = f.offset > 0;
@@ -1149,7 +1175,7 @@ function renderTransactions(): string {
   return `
     <div class="card">
       <div class="filters">
-        <input id="tx-search" class="input" style="min-width:190px;flex:1;" placeholder="Search merchant, category, tag, date..." value="${esc(f.search)}" />
+        <input id="tx-search" class="input" style="min-width:190px;flex:1;" placeholder="Search merchant, category, note, TX-ID, date..." value="${esc(f.search)}" />
         <select id="tx-flow" class="select">
           <option value="spend" ${f.flow === "spend" ? "selected" : ""}>Purchases &amp; Credits</option>
           <option value="inflow" ${f.flow === "inflow" ? "selected" : ""}>Income / Inflows</option>
@@ -1177,6 +1203,8 @@ function renderTransactions(): string {
         </select>
         <select id="tx-cls" class="select">
           <option value="ALL" ${f.classification_status === "ALL" ? "selected" : ""}>All Classifiers</option>
+          <option value="edited" ${f.classification_status === "edited" ? "selected" : ""}>✎ Edited (Localized)</option>
+          <option value="has_note" ${f.classification_status === "has_note" ? "selected" : ""}>📝 Has Note</option>
           <option value="unmapped" ${f.classification_status === "unmapped" ? "selected" : ""}>🤖 Unmapped (Needs LLM)</option>
           <option value="rule" ${f.classification_status === "rule" ? "selected" : ""}>Merchant Rule</option>
           <option value="deterministic" ${f.classification_status === "deterministic" ? "selected" : ""}>Deterministic</option>
@@ -1531,11 +1559,23 @@ function renderSetup(): string {
       </div>
       <div class="form-grid">
         <div class="field">
-          <label>Statements Folder Path (CSV exports from AMEX, Apple Card, HSBC, Chase, etc.)</label>
+          <label>Report Name / Year (stored in <code>Analyses/&lt;name&gt;/</code>)</label>
+          <input id="ws-report-name" class="input mono" placeholder="e.g. 2026, 2025, 2026-Annual-Audit" value="${esc(w.active_report_name || d.meta.active_report_name || "")}" />
+        </div>
+        <div class="field">
+          <label>Statements Year Subfolder (under Statements Folder)</label>
+          <select id="ws-stmt-year" class="select">
+            <option value="" ${!w.statements_year ? "selected" : ""}>Auto-match Report Year${d.meta.effective_statements_year ? ` (${esc(d.meta.effective_statements_year)})` : ""}</option>
+            <option value="__root__" ${w.statements_year === "__root__" ? "selected" : ""}>(Use Root Statements Folder Directly)</option>
+            ${(d.meta.available_statement_years || []).map((yr) => `<option value="${esc(yr)}" ${w.statements_year === yr ? "selected" : ""}>📅 ${esc(yr)}/</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>Statements Root Folder (contains per-year folders like <code>2025/</code>, <code>2026/</code> or CSVs)</label>
           <input id="ws-stmt" class="input mono" placeholder="/Users/you/Documents/Finance/Statements" value="${esc(w.statements_dir || "")}" />
         </div>
         <div class="field">
-          <label>Analyses Output Folder Path (processed datasets &amp; Markdown reports)</label>
+          <label>Analyses Root Folder (contains one subfolder per annual/named report)</label>
           <input id="ws-anal" class="input mono" placeholder="/Users/you/Documents/Finance/Analyses" value="${esc(w.analyses_dir || "")}" />
         </div>
         <div class="field">
@@ -1547,6 +1587,11 @@ function renderSetup(): string {
           <input id="ws-zips" class="input mono" placeholder="98101, 98102, 98004" value="${esc((w.home_zips || []).join(", "))}" />
         </div>
       </div>
+      ${(d.meta.effective_statements_dir || d.meta.analyses_dir) ? `
+      <div style="margin-top:8px;padding:8px 10px;border-radius:7px;background:var(--bg-1);border:1px solid var(--bd-2);font-size:11.5px;color:var(--tx-2);display:flex;flex-wrap:wrap;gap:12px;">
+        <span>📂 <strong>Active Statements:</strong> <code class="mono">${esc(d.meta.effective_statements_dir || w.statements_dir || "(unset)")}</code></span>
+        <span>📊 <strong>Active Report Folder:</strong> <code class="mono">${esc(d.meta.analyses_dir || w.analyses_dir || "(unset)")}</code></span>
+      </div>` : ""}
       <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="ws-save" class="btn btn-sm btn-primary">Save Workspace Settings</button>
@@ -1656,12 +1701,13 @@ function renderModals(): string {
     const t = state.recatModalTxn;
     const d = state.data!;
     return `<div class="modal-backdrop" id="modal-bg"><div class="modal-card">
-      <div class="card-title" style="margin:0;"><span>Categorize Purchase (${esc(t.id)})</span><button id="modal-close" class="btn btn-sm">×</button></div>
+      <div class="card-title" style="margin:0;"><span>Edit Expense (<span class="mono">${esc(t.id)}</span>)</span><button id="modal-close" class="btn btn-sm">×</button></div>
       <div style="padding:10px;border-radius:8px;background:var(--bg-2);font-size:12px;">
         <div><strong>${esc(t.canonical_merchant)}</strong> (${fmt(t.amount, 2)} on ${esc(t.date)})</div>
         <div class="kpi-sub">Raw Statement: <span class="mono">${esc(t.raw_merchant)}</span> • ${esc(t.account)}</div>
+        ${t.overridden && t.original_category ? `<div class="kpi-sub">Original Auto Category: <strong>${esc(t.original_category)}</strong></div>` : ""}
       </div>
-      <div class="field"><label>Clean Merchant Name</label><input id="rc-name" class="input" value="${esc(t.canonical_merchant)}" /></div>
+      <div class="field"><label>Clean Merchant Name (for this expense)</label><input id="rc-name" class="input" value="${esc(t.canonical_merchant)}" /></div>
       <div class="field"><label>Tier</label>
         <select id="rc-tier" class="select">${d.facets.tiers.filter((x) => !x.startsWith("0.")).map((x) => `<option value="${esc(x)}" ${t.tier === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
       </div>
@@ -1669,6 +1715,9 @@ function renderModals(): string {
         <select id="rc-cat" class="select">${d.facets.categories.map((x) => `<option value="${esc(x)}" ${t.category === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
       </div>
       <div class="field"><label>Or Custom New Category Name</label><input id="rc-custom" class="input" placeholder="Leave blank to use dropdown above" /></div>
+      <div class="field"><label>📝 Localized Expense Note (saved in Analyses folder — survives reprocess)</label>
+        <textarea id="rc-notes" class="input" rows="2" style="resize:vertical;font-family:inherit;" placeholder="e.g. Work reimbursable, birthday gift, Amazon order item details, split 50/50...">${esc(t.notes || "")}</textarea>
+      </div>
       <div class="field"><label>✈ Trip / Travel Intelligence Tag</label>
         <select id="rc-trip" class="select">
           <option value="AUTO">Auto-Detect (${t.trip_name ? `Matched: ${esc(t.trip_name)}` : "At Home"})</option>
@@ -1677,10 +1726,13 @@ function renderModals(): string {
         </select>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
-        <input id="rc-all" type="checkbox" ${t.trip_id ? "" : "checked"} />
-        <span><strong>Apply to ALL purchases matching "${esc(t.raw_merchant)}"</strong> (creates Merchant Rule)</span>
+        <input id="rc-all" type="checkbox" />
+        <span>Also apply category to <strong>ALL</strong> purchases matching "${esc(t.raw_merchant)}" (creates Merchant Rule)</span>
       </label>
-      <div style="display:flex;justify-content:flex-end;gap:8px;"><button id="rc-save" class="btn btn-primary btn-sm">Save &amp; Recalculate Totals</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        ${t.overridden || t.notes ? `<button id="rc-reset" class="btn btn-danger btn-sm">Reset Override</button>` : `<span></span>`}
+        <button id="rc-save" class="btn btn-primary btn-sm">Save Expense &amp; Recalculate</button>
+      </div>
     </div></div>`;
   }
   return "";
@@ -1737,7 +1789,13 @@ function renderAll() {
             </div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          ${(d.meta.available_reports || []).length > 0 ? `
+            <select id="topbar-report-select" class="select" title="Switch Annual / Named Report Directory">
+              ${(d.meta.available_reports || []).map((r) => `<option value="${esc(r.name)}" ${(d.meta.active_report_name || "") === r.name ? "selected" : ""}>📁 ${esc(r.label)}${r.updated_at ? ` (${r.updated_at})` : ""}</option>`).join("")}
+              <option value="__new__">+ New Annual Report...</option>
+            </select>
+          ` : ""}
           <button id="btn-top-reprocess" class="btn btn-sm">🔄 Reprocess</button>
           ${d.meta.report_path ? `<button id="btn-open-report" class="btn btn-sm">Open Report</button>` : ""}
           <button id="btn-github-issue" class="btn btn-sm" data-open-url="${esc(issuesUrl)}">Report Issue ↗</button>
@@ -1770,6 +1828,26 @@ function renderAll() {
 
   document.getElementById("btn-open-report")?.addEventListener("click", openAuditReport);
   document.getElementById("btn-github-issue")?.addEventListener("click", () => openExternalLink(issuesUrl));
+  document.getElementById("topbar-report-select")?.addEventListener("change", async (e) => {
+    const val = (e.target as HTMLSelectElement).value;
+    if (val === "__new__") {
+      state.tab = "setup";
+      renderAll();
+      showToast("Enter a new Report Name / Year (e.g. 2027) and click Reprocess");
+      return;
+    }
+    showToast(`Switching report → ${val === "__root__" ? "Root Folder" : val}...`);
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", {
+      action: "configure",
+      active_report_name: val,
+      use_demo_data: false,
+    });
+    if (res?.dashboard) {
+      state.selectedReportId = "";
+      showToast(`Loaded report: ${val === "__root__" ? "Root Folder" : val}`);
+      applyServerDashboardUpdate(res.dashboard, false);
+    }
+  });
   document.getElementById("btn-top-reprocess")?.addEventListener("click", async () => {
     if (!d.workspace.statements_dir) {
       state.tab = "setup";
@@ -1948,25 +2026,29 @@ function bindMainEvents() {
   document.getElementById("ws-save")?.addEventListener("click", async () => {
     const statements_dir = (document.getElementById("ws-stmt") as HTMLInputElement)?.value.trim() || "";
     const analyses_dir = (document.getElementById("ws-anal") as HTMLInputElement)?.value.trim() || "";
+    const active_report_name = (document.getElementById("ws-report-name") as HTMLInputElement)?.value.trim() || "";
+    const statements_year = (document.getElementById("ws-stmt-year") as HTMLSelectElement)?.value || "";
     const home_city_keywords = ((document.getElementById("ws-home") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
     const home_zips = ((document.getElementById("ws-zips") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
     const enable_gmail = Boolean((document.getElementById("ws-gmail") as HTMLInputElement)?.checked);
     const enable_gdrive_backup = Boolean((document.getElementById("ws-gdrive") as HTMLInputElement)?.checked);
     const gdrive_backup_folder = (document.getElementById("ws-gdrive-folder") as HTMLInputElement)?.value.trim() || "Household Finance Backups";
     const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", {
-      action: "configure", statements_dir, analyses_dir, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder,
+      action: "configure", statements_dir, analyses_dir, active_report_name, statements_year, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder,
     });
     if (res?.dashboard) { showToast("Workspace settings saved!"); applyServerDashboardUpdate(res.dashboard); }
   });
   document.getElementById("ws-reprocess")?.addEventListener("click", async () => {
     const statements_dir = (document.getElementById("ws-stmt") as HTMLInputElement)?.value.trim() || "";
     const analyses_dir = (document.getElementById("ws-anal") as HTMLInputElement)?.value.trim() || "";
+    const active_report_name = (document.getElementById("ws-report-name") as HTMLInputElement)?.value.trim() || "";
+    const statements_year = (document.getElementById("ws-stmt-year") as HTMLSelectElement)?.value || "";
     if (!statements_dir) { showToast("Enter your Statements Folder path first"); return; }
     state.reprocessing = true;
     renderMain();
-    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess", statements_dir, analyses_dir });
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess", statements_dir, analyses_dir, active_report_name, statements_year });
     state.reprocessing = false;
-    if (res?.dashboard) { showToast("Reprocessed statements deterministically!"); applyServerDashboardUpdate(res.dashboard, false); }
+    if (res?.dashboard) { showToast(`Reprocessed${active_report_name ? ` (${active_report_name})` : ""}!`); applyServerDashboardUpdate(res.dashboard, false); }
     else renderMain();
   });
   document.getElementById("ws-toggle-demo")?.addEventListener("click", async () => {
@@ -2150,16 +2232,31 @@ function bindMainEvents() {
 
   if (state.recatModalTxn) {
     const t = state.recatModalTxn;
+    document.getElementById("rc-reset")?.addEventListener("click", async () => {
+      const res = await callTool<{ dashboard: DashboardPayload }>("recategorize_transaction", { tx_id: t.id, reset: true });
+      state.recatModalTxn = null;
+      if (res?.dashboard) { showToast(`Reset ${t.id} to automatic classification`); applyServerDashboardUpdate(res.dashboard); }
+      else renderMain();
+    });
     document.getElementById("rc-save")?.addEventListener("click", async () => {
       const canonical_merchant = (document.getElementById("rc-name") as HTMLInputElement).value.trim();
       const tier = (document.getElementById("rc-tier") as HTMLSelectElement).value;
       const customCat = (document.getElementById("rc-custom") as HTMLInputElement).value.trim();
       const category = customCat || (document.getElementById("rc-cat") as HTMLSelectElement).value;
+      const notes = (document.getElementById("rc-notes") as HTMLTextAreaElement)?.value ?? "";
       const trip_id = (document.getElementById("rc-trip") as HTMLSelectElement)?.value;
       const apply_to_merchant = Boolean((document.getElementById("rc-all") as HTMLInputElement).checked);
-      const res = await callTool<{ dashboard: DashboardPayload }>("recategorize_transaction", { tx_id: t.id, tier, category, canonical_merchant, apply_to_merchant, trip_id });
+      const res = await callTool<{ dashboard: DashboardPayload }>("recategorize_transaction", {
+        tx_id: t.id,
+        tier,
+        category,
+        canonical_merchant,
+        notes,
+        apply_to_merchant,
+        trip_id,
+      });
       state.recatModalTxn = null;
-      if (res?.dashboard) { showToast(`Updated → ${category}`); applyServerDashboardUpdate(res.dashboard); }
+      if (res?.dashboard) { showToast(`Saved ${t.id} → ${category}`); applyServerDashboardUpdate(res.dashboard); }
       else renderMain();
     });
   }

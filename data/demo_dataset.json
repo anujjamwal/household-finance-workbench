@@ -232,7 +232,7 @@
   ],
   "transactions": [
     {
-      "id": "D0001",
+      "id": "TX-807c49a554b1",
       "date": "2026-01-01",
       "ym": "2026-01",
       "account": "Demo Checking",
@@ -249,10 +249,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0001"
     },
     {
-      "id": "D0002",
+      "id": "TX-da8406a88f99",
       "date": "2026-01-15",
       "ym": "2026-01",
       "account": "Demo Checking",
@@ -269,10 +270,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0002"
     },
     {
-      "id": "D0003",
+      "id": "TX-bbafa040b17e",
       "date": "2026-01-02",
       "ym": "2026-01",
       "account": "Demo Checking",
@@ -289,10 +291,11 @@
         "housing-mortgage"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0003"
     },
     {
-      "id": "D0004",
+      "id": "TX-18fefe64135b",
       "date": "2026-01-03",
       "ym": "2026-01",
       "account": "Demo Checking",
@@ -309,10 +312,11 @@
         "kids"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0004"
     },
     {
-      "id": "D0005",
+      "id": "TX-d189574255c3",
       "date": "2026-01-05",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -329,10 +333,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0005"
     },
     {
-      "id": "D0006",
+      "id": "TX-a8351a1b95ce",
       "date": "2026-01-06",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -349,10 +354,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0006"
     },
     {
-      "id": "D0007",
+      "id": "TX-713ee4904ace",
       "date": "2026-01-08",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -369,10 +375,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0007"
     },
     {
-      "id": "D0008",
+      "id": "TX-f29d97614c0b",
       "date": "2026-01-10",
       "ym": "2026-01",
       "account": "Apple Card",
@@ -389,10 +396,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0008"
     },
     {
-      "id": "D0009",
+      "id": "TX-6dd06ad46efc",
       "date": "2026-01-11",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -409,10 +417,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0009"
     },
     {
-      "id": "D0010",
+      "id": "TX-776cbffe44b1",
       "date": "2026-01-07",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -429,10 +438,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0010"
     },
     {
-      "id": "D0011",
+      "id": "TX-bcc6e80e6696",
       "date": "2026-01-18",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -449,10 +459,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0011"
     },
     {
-      "id": "D0012",
+      "id": "TX-16d7418b3fd0",
       "date": "2026-01-09",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -471,10 +482,11 @@
         "unmasked-processor"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0012"
     },
     {
-      "id": "D0013",
+      "id": "TX-bcfc33b80a71",
       "date": "2026-01-14",
       "ym": "2026-01",
       "account": "Apple Card",
@@ -492,10 +504,11 @@
         "dining"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0013"
     },
     {
-      "id": "D0014",
+      "id": "TX-8d58e65c0ac6",
       "date": "2026-01-20",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -513,10 +526,11 @@
         "food-delivery"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0014"
     },
     {
-      "id": "D0015",
+      "id": "TX-22e104a282b5",
       "date": "2026-01-12",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -534,10 +548,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "uber_zip": "98101"
+      "uber_zip": "98101",
+      "legacy_id": "D0015"
     },
     {
-      "id": "D0016",
+      "id": "TX-3978e702a962",
       "date": "2026-01-16",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -554,10 +569,11 @@
         "auto-gas"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0016"
     },
     {
-      "id": "D0017",
+      "id": "TX-244f3a9e336e",
       "date": "2026-01-21",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -574,10 +590,11 @@
         "retail-amazon"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0017"
     },
     {
-      "id": "D0018",
+      "id": "TX-6b436f1ca4e7",
       "date": "2026-02-01",
       "ym": "2026-02",
       "account": "Demo Checking",
@@ -594,10 +611,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0018"
     },
     {
-      "id": "D0019",
+      "id": "TX-efe5956e04ab",
       "date": "2026-02-15",
       "ym": "2026-02",
       "account": "Demo Checking",
@@ -614,10 +632,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0019"
     },
     {
-      "id": "D0020",
+      "id": "TX-5c7415973304",
       "date": "2026-02-02",
       "ym": "2026-02",
       "account": "Demo Checking",
@@ -634,10 +653,11 @@
         "housing-mortgage"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0020"
     },
     {
-      "id": "D0021",
+      "id": "TX-8461ba41f93a",
       "date": "2026-02-03",
       "ym": "2026-02",
       "account": "Demo Checking",
@@ -654,10 +674,11 @@
         "kids"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0021"
     },
     {
-      "id": "D0022",
+      "id": "TX-502763b8fa7f",
       "date": "2026-02-05",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -674,10 +695,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0022"
     },
     {
-      "id": "D0023",
+      "id": "TX-72b741608d93",
       "date": "2026-02-06",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -694,10 +716,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0023"
     },
     {
-      "id": "D0024",
+      "id": "TX-e3ac8e35be48",
       "date": "2026-02-08",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -714,10 +737,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0024"
     },
     {
-      "id": "D0025",
+      "id": "TX-174c8c7af2fc",
       "date": "2026-02-10",
       "ym": "2026-02",
       "account": "Apple Card",
@@ -734,10 +758,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0025"
     },
     {
-      "id": "D0026",
+      "id": "TX-3ca378e806c1",
       "date": "2026-02-11",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -754,10 +779,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0026"
     },
     {
-      "id": "D0027",
+      "id": "TX-89f761772d29",
       "date": "2026-02-07",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -774,10 +800,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0027"
     },
     {
-      "id": "D0028",
+      "id": "TX-6b62e3db844e",
       "date": "2026-02-18",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -794,10 +821,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0028"
     },
     {
-      "id": "D0029",
+      "id": "TX-abad4e866d2e",
       "date": "2026-02-09",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -816,10 +844,11 @@
         "unmasked-processor"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0029"
     },
     {
-      "id": "D0030",
+      "id": "TX-c146d74a0310",
       "date": "2026-02-14",
       "ym": "2026-02",
       "account": "Apple Card",
@@ -837,10 +866,11 @@
         "dining"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0030"
     },
     {
-      "id": "D0031",
+      "id": "TX-d7ecd81a49a6",
       "date": "2026-02-20",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -858,10 +888,11 @@
         "food-delivery"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0031"
     },
     {
-      "id": "D0032",
+      "id": "TX-6dde53d37ac6",
       "date": "2026-02-12",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -879,10 +910,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "uber_zip": "98101"
+      "uber_zip": "98101",
+      "legacy_id": "D0032"
     },
     {
-      "id": "D0033",
+      "id": "TX-695fef41b30d",
       "date": "2026-02-16",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -899,10 +931,11 @@
         "auto-gas"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0033"
     },
     {
-      "id": "D0034",
+      "id": "TX-d7096cbdfaca",
       "date": "2026-02-21",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -919,10 +952,11 @@
         "retail-amazon"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0034"
     },
     {
-      "id": "D0035",
+      "id": "TX-0ecc5f28beac",
       "date": "2026-03-01",
       "ym": "2026-03",
       "account": "Demo Checking",
@@ -939,10 +973,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0035"
     },
     {
-      "id": "D0036",
+      "id": "TX-516867fa22d7",
       "date": "2026-03-15",
       "ym": "2026-03",
       "account": "Demo Checking",
@@ -959,10 +994,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0036"
     },
     {
-      "id": "D0037",
+      "id": "TX-2f706eb8996d",
       "date": "2026-03-02",
       "ym": "2026-03",
       "account": "Demo Checking",
@@ -979,10 +1015,11 @@
         "housing-mortgage"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0037"
     },
     {
-      "id": "D0038",
+      "id": "TX-2242f4001be1",
       "date": "2026-03-03",
       "ym": "2026-03",
       "account": "Demo Checking",
@@ -999,10 +1036,11 @@
         "kids"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0038"
     },
     {
-      "id": "D0039",
+      "id": "TX-4f357c437d01",
       "date": "2026-03-05",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1019,10 +1057,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0039"
     },
     {
-      "id": "D0040",
+      "id": "TX-573bc22f512b",
       "date": "2026-03-06",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1039,10 +1078,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0040"
     },
     {
-      "id": "D0041",
+      "id": "TX-af5681ac476d",
       "date": "2026-03-08",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1059,10 +1099,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0041"
     },
     {
-      "id": "D0042",
+      "id": "TX-5ee30396dd04",
       "date": "2026-03-10",
       "ym": "2026-03",
       "account": "Apple Card",
@@ -1079,10 +1120,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0042"
     },
     {
-      "id": "D0043",
+      "id": "TX-fb59f6350545",
       "date": "2026-03-11",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1099,10 +1141,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0043"
     },
     {
-      "id": "D0044",
+      "id": "TX-ca33e6eb77fd",
       "date": "2026-03-07",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1119,10 +1162,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0044"
     },
     {
-      "id": "D0045",
+      "id": "TX-78592ce19d81",
       "date": "2026-03-18",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1139,10 +1183,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0045"
     },
     {
-      "id": "D0046",
+      "id": "TX-3e9e6ff45080",
       "date": "2026-03-09",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1161,10 +1206,11 @@
         "unmasked-processor"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0046"
     },
     {
-      "id": "D0047",
+      "id": "TX-42571deffdba",
       "date": "2026-03-14",
       "ym": "2026-03",
       "account": "Apple Card",
@@ -1182,10 +1228,11 @@
         "dining"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0047"
     },
     {
-      "id": "D0048",
+      "id": "TX-94b0118ace36",
       "date": "2026-03-20",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1203,10 +1250,11 @@
         "food-delivery"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0048"
     },
     {
-      "id": "D0049",
+      "id": "TX-5411d50deebd",
       "date": "2026-03-12",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1224,10 +1272,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "uber_zip": "98101"
+      "uber_zip": "98101",
+      "legacy_id": "D0049"
     },
     {
-      "id": "D0050",
+      "id": "TX-418793038c6c",
       "date": "2026-03-16",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1244,10 +1293,11 @@
         "auto-gas"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0050"
     },
     {
-      "id": "D0051",
+      "id": "TX-b350743bbd94",
       "date": "2026-03-21",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -1264,10 +1314,11 @@
         "retail-amazon"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0051"
     },
     {
-      "id": "D0052",
+      "id": "TX-010678a8ef8b",
       "date": "2026-04-01",
       "ym": "2026-04",
       "account": "Demo Checking",
@@ -1284,10 +1335,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0052"
     },
     {
-      "id": "D0053",
+      "id": "TX-f89a0f84d718",
       "date": "2026-04-15",
       "ym": "2026-04",
       "account": "Demo Checking",
@@ -1304,10 +1356,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0053"
     },
     {
-      "id": "D0054",
+      "id": "TX-9d0dd293bb3f",
       "date": "2026-04-02",
       "ym": "2026-04",
       "account": "Demo Checking",
@@ -1324,10 +1377,11 @@
         "housing-mortgage"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0054"
     },
     {
-      "id": "D0055",
+      "id": "TX-f1f691f50ffe",
       "date": "2026-04-03",
       "ym": "2026-04",
       "account": "Demo Checking",
@@ -1344,10 +1398,11 @@
         "kids"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0055"
     },
     {
-      "id": "D0056",
+      "id": "TX-ce2bfb28d0ca",
       "date": "2026-04-05",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1364,10 +1419,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0056"
     },
     {
-      "id": "D0057",
+      "id": "TX-69dc71294e00",
       "date": "2026-04-06",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1384,10 +1440,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0057"
     },
     {
-      "id": "D0058",
+      "id": "TX-43dc489eab0f",
       "date": "2026-04-08",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1404,10 +1461,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0058"
     },
     {
-      "id": "D0059",
+      "id": "TX-3792e2f73972",
       "date": "2026-04-10",
       "ym": "2026-04",
       "account": "Apple Card",
@@ -1424,10 +1482,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0059"
     },
     {
-      "id": "D0060",
+      "id": "TX-953c6aa205c1",
       "date": "2026-04-11",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1444,10 +1503,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0060"
     },
     {
-      "id": "D0061",
+      "id": "TX-8c65a4e1f1e4",
       "date": "2026-04-07",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1464,10 +1524,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0061"
     },
     {
-      "id": "D0062",
+      "id": "TX-355e408a88c4",
       "date": "2026-04-18",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1484,10 +1545,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0062"
     },
     {
-      "id": "D0063",
+      "id": "TX-80d25c498987",
       "date": "2026-04-09",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1506,10 +1568,11 @@
         "unmasked-processor"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0063"
     },
     {
-      "id": "D0064",
+      "id": "TX-f8a12248067c",
       "date": "2026-04-14",
       "ym": "2026-04",
       "account": "Apple Card",
@@ -1527,10 +1590,11 @@
         "dining"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0064"
     },
     {
-      "id": "D0065",
+      "id": "TX-47fbcd70cf3a",
       "date": "2026-04-20",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1548,10 +1612,11 @@
         "food-delivery"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0065"
     },
     {
-      "id": "D0066",
+      "id": "TX-e00d5a018f62",
       "date": "2026-04-12",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1569,10 +1634,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "uber_zip": "98101"
+      "uber_zip": "98101",
+      "legacy_id": "D0066"
     },
     {
-      "id": "D0067",
+      "id": "TX-d8fe433b9fa6",
       "date": "2026-04-16",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1589,10 +1655,11 @@
         "auto-gas"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0067"
     },
     {
-      "id": "D0068",
+      "id": "TX-edc8a716f5da",
       "date": "2026-04-21",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -1609,10 +1676,11 @@
         "retail-amazon"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0068"
     },
     {
-      "id": "D0069",
+      "id": "TX-5d9dd63f62e9",
       "date": "2026-05-01",
       "ym": "2026-05",
       "account": "Demo Checking",
@@ -1629,10 +1697,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0069"
     },
     {
-      "id": "D0070",
+      "id": "TX-6af0bc72c5b1",
       "date": "2026-05-15",
       "ym": "2026-05",
       "account": "Demo Checking",
@@ -1649,10 +1718,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0070"
     },
     {
-      "id": "D0071",
+      "id": "TX-4ec738b49bb0",
       "date": "2026-05-02",
       "ym": "2026-05",
       "account": "Demo Checking",
@@ -1669,10 +1739,11 @@
         "housing-mortgage"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0071"
     },
     {
-      "id": "D0072",
+      "id": "TX-ae28bdae0b1f",
       "date": "2026-05-03",
       "ym": "2026-05",
       "account": "Demo Checking",
@@ -1689,10 +1760,11 @@
         "kids"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0072"
     },
     {
-      "id": "D0073",
+      "id": "TX-a5d207c42b27",
       "date": "2026-05-05",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1709,10 +1781,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0073"
     },
     {
-      "id": "D0074",
+      "id": "TX-8bdaf07183bc",
       "date": "2026-05-06",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1729,10 +1802,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0074"
     },
     {
-      "id": "D0075",
+      "id": "TX-75512d1257bb",
       "date": "2026-05-08",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1749,10 +1823,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0075"
     },
     {
-      "id": "D0076",
+      "id": "TX-33c8e44bb66b",
       "date": "2026-05-10",
       "ym": "2026-05",
       "account": "Apple Card",
@@ -1769,10 +1844,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0076"
     },
     {
-      "id": "D0077",
+      "id": "TX-c57abd5f920e",
       "date": "2026-05-11",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1789,10 +1865,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0077"
     },
     {
-      "id": "D0078",
+      "id": "TX-0a58560ef993",
       "date": "2026-05-07",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1809,10 +1886,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0078"
     },
     {
-      "id": "D0079",
+      "id": "TX-968996d911f3",
       "date": "2026-05-18",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1829,10 +1907,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0079"
     },
     {
-      "id": "D0080",
+      "id": "TX-8e0ddd0b0529",
       "date": "2026-05-09",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1851,10 +1930,11 @@
         "unmasked-processor"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0080"
     },
     {
-      "id": "D0081",
+      "id": "TX-105c580a3936",
       "date": "2026-05-14",
       "ym": "2026-05",
       "account": "Apple Card",
@@ -1872,10 +1952,11 @@
         "dining"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0081"
     },
     {
-      "id": "D0082",
+      "id": "TX-97b001fadc06",
       "date": "2026-05-20",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1893,10 +1974,11 @@
         "food-delivery"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0082"
     },
     {
-      "id": "D0083",
+      "id": "TX-3e25108c19d4",
       "date": "2026-05-12",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1914,10 +1996,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "uber_zip": "98101"
+      "uber_zip": "98101",
+      "legacy_id": "D0083"
     },
     {
-      "id": "D0084",
+      "id": "TX-833e1931bdf8",
       "date": "2026-05-16",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1934,10 +2017,11 @@
         "auto-gas"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0084"
     },
     {
-      "id": "D0085",
+      "id": "TX-aa16d23bfcaa",
       "date": "2026-05-21",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -1954,10 +2038,11 @@
         "retail-amazon"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0085"
     },
     {
-      "id": "D0086",
+      "id": "TX-b61f69d7f447",
       "date": "2026-06-01",
       "ym": "2026-06",
       "account": "Demo Checking",
@@ -1974,10 +2059,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0086"
     },
     {
-      "id": "D0087",
+      "id": "TX-ac62a6ae96f0",
       "date": "2026-06-15",
       "ym": "2026-06",
       "account": "Demo Checking",
@@ -1994,10 +2080,11 @@
         "inflow"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0087"
     },
     {
-      "id": "D0088",
+      "id": "TX-5849d0aed99a",
       "date": "2026-06-02",
       "ym": "2026-06",
       "account": "Demo Checking",
@@ -2014,10 +2101,11 @@
         "housing-mortgage"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0088"
     },
     {
-      "id": "D0089",
+      "id": "TX-1accd108083a",
       "date": "2026-06-03",
       "ym": "2026-06",
       "account": "Demo Checking",
@@ -2034,10 +2122,11 @@
         "kids"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0089"
     },
     {
-      "id": "D0090",
+      "id": "TX-a6d1b51927c4",
       "date": "2026-06-05",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2054,10 +2143,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0090"
     },
     {
-      "id": "D0091",
+      "id": "TX-76df433ad830",
       "date": "2026-06-06",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2074,10 +2164,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0091"
     },
     {
-      "id": "D0092",
+      "id": "TX-ce911c38ee82",
       "date": "2026-06-08",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2094,10 +2185,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0092"
     },
     {
-      "id": "D0093",
+      "id": "TX-63e11bab7175",
       "date": "2026-06-10",
       "ym": "2026-06",
       "account": "Apple Card",
@@ -2114,10 +2206,11 @@
         "subscription"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0093"
     },
     {
-      "id": "D0094",
+      "id": "TX-ac645c977e77",
       "date": "2026-06-11",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2134,10 +2227,11 @@
         "utilities"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0094"
     },
     {
-      "id": "D0095",
+      "id": "TX-4eb58645b715",
       "date": "2026-06-07",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2154,10 +2248,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0095"
     },
     {
-      "id": "D0096",
+      "id": "TX-160b7a4219db",
       "date": "2026-06-18",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2174,10 +2269,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0096"
     },
     {
-      "id": "D0097",
+      "id": "TX-e7f4e62488f3",
       "date": "2026-06-09",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2196,10 +2292,11 @@
         "unmasked-processor"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0097"
     },
     {
-      "id": "D0098",
+      "id": "TX-2b2661955bd1",
       "date": "2026-06-14",
       "ym": "2026-06",
       "account": "Apple Card",
@@ -2217,10 +2314,11 @@
         "dining"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0098"
     },
     {
-      "id": "D0099",
+      "id": "TX-ee3d77604c68",
       "date": "2026-06-20",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2238,10 +2336,11 @@
         "food-delivery"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0099"
     },
     {
-      "id": "D0100",
+      "id": "TX-f6b09441e433",
       "date": "2026-06-12",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2259,10 +2358,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "uber_zip": "98101"
+      "uber_zip": "98101",
+      "legacy_id": "D0100"
     },
     {
-      "id": "D0101",
+      "id": "TX-428d6f477788",
       "date": "2026-06-16",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2279,10 +2379,11 @@
         "auto-gas"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0101"
     },
     {
-      "id": "D0102",
+      "id": "TX-1f82213e2d2b",
       "date": "2026-06-21",
       "ym": "2026-06",
       "account": "AMEX Card",
@@ -2299,10 +2400,11 @@
         "retail-amazon"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0102"
     },
     {
-      "id": "D0103",
+      "id": "TX-338adf737e33",
       "date": "2026-02-14",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -2319,10 +2421,11 @@
         "clothes-apparel"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0103"
     },
     {
-      "id": "D0104",
+      "id": "TX-bee2e79a4052",
       "date": "2026-04-11",
       "ym": "2026-04",
       "account": "AMEX Card",
@@ -2339,10 +2442,11 @@
         "clothes-apparel"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0104"
     },
     {
-      "id": "D0105",
+      "id": "TX-953034dd5f91",
       "date": "2026-05-19",
       "ym": "2026-05",
       "account": "Apple Card",
@@ -2359,10 +2463,11 @@
         "clothes-apparel"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0105"
     },
     {
-      "id": "D0106",
+      "id": "TX-3a94072be505",
       "date": "2026-01-20",
       "ym": "2026-01",
       "account": "AMEX Card",
@@ -2379,10 +2484,11 @@
         "insurance"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0106"
     },
     {
-      "id": "D0107",
+      "id": "TX-2769f6dfd45a",
       "date": "2026-04-14",
       "ym": "2026-04",
       "account": "Demo Checking",
@@ -2399,10 +2505,11 @@
         "taxes"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0107"
     },
     {
-      "id": "D0108",
+      "id": "TX-39eb28658686",
       "date": "2026-03-10",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -2421,10 +2528,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "foreign_spend": "925.00 CAD"
+      "foreign_spend": "925.00 CAD",
+      "legacy_id": "D0108"
     },
     {
-      "id": "D0109",
+      "id": "TX-f9148ff3c346",
       "date": "2026-03-20",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -2444,10 +2552,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "foreign_spend": "222.00 CAD"
+      "foreign_spend": "222.00 CAD",
+      "legacy_id": "D0109"
     },
     {
-      "id": "D0110",
+      "id": "TX-52ec3148ec49",
       "date": "2026-03-21",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -2466,10 +2575,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "foreign_spend": "100.00 CAD"
+      "foreign_spend": "100.00 CAD",
+      "legacy_id": "D0110"
     },
     {
-      "id": "D0111",
+      "id": "TX-93a605c92ea5",
       "date": "2026-03-21",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -2488,10 +2598,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "foreign_spend": "47.00 CAD"
+      "foreign_spend": "47.00 CAD",
+      "legacy_id": "D0111"
     },
     {
-      "id": "D0112",
+      "id": "TX-8244c8ecb9b8",
       "date": "2026-05-01",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -2509,10 +2620,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "passenger": "RIVERA/ALEX"
+      "passenger": "RIVERA/ALEX",
+      "legacy_id": "D0112"
     },
     {
-      "id": "D0113",
+      "id": "TX-86e51bc591b8",
       "date": "2026-05-05",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -2529,10 +2641,11 @@
         "hotel-lodging"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0113"
     },
     {
-      "id": "D0114",
+      "id": "TX-28b64ea871e5",
       "date": "2026-05-22",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -2550,10 +2663,11 @@
       ],
       "classification_source": "deterministic",
       "confidence": "high",
-      "uber_zip": "98158"
+      "uber_zip": "98158",
+      "legacy_id": "D0114"
     },
     {
-      "id": "D0115",
+      "id": "TX-9d9a6607b3a2",
       "date": "2026-05-23",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -2570,10 +2684,11 @@
         "groceries"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0115"
     },
     {
-      "id": "D0116",
+      "id": "TX-f2f457e97cf7",
       "date": "2026-05-24",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -2592,10 +2707,11 @@
         "unmasked-processor"
       ],
       "classification_source": "deterministic",
-      "confidence": "high"
+      "confidence": "high",
+      "legacy_id": "D0116"
     },
     {
-      "id": "D0117",
+      "id": "TX-91ad75dbdfad",
       "date": "2026-02-22",
       "ym": "2026-02",
       "account": "AMEX Card",
@@ -2613,10 +2729,11 @@
         "unmasked-processor"
       ],
       "classification_source": "unmapped",
-      "confidence": "low"
+      "confidence": "low",
+      "legacy_id": "D0117"
     },
     {
-      "id": "D0118",
+      "id": "TX-bf040b61e457",
       "date": "2026-03-17",
       "ym": "2026-03",
       "account": "AMEX Card",
@@ -2634,10 +2751,11 @@
         "unmasked-processor"
       ],
       "classification_source": "unmapped",
-      "confidence": "low"
+      "confidence": "low",
+      "legacy_id": "D0118"
     },
     {
-      "id": "D0119",
+      "id": "TX-55e868cacca6",
       "date": "2026-04-26",
       "ym": "2026-04",
       "account": "Demo Checking",
@@ -2654,10 +2772,11 @@
         "needs-llm-review"
       ],
       "classification_source": "unmapped",
-      "confidence": "low"
+      "confidence": "low",
+      "legacy_id": "D0119"
     },
     {
-      "id": "D0120",
+      "id": "TX-f9f8dfc6e454",
       "date": "2026-05-14",
       "ym": "2026-05",
       "account": "AMEX Card",
@@ -2675,7 +2794,8 @@
         "unmasked-processor"
       ],
       "classification_source": "unmapped",
-      "confidence": "low"
+      "confidence": "low",
+      "legacy_id": "D0120"
     }
   ]
 }

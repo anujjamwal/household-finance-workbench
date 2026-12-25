@@ -9,7 +9,7 @@ import {
   GENERIC_CANCEL_META,
   unmaskVendor,
 } from "./classifier.js";
-import { ingestStatementsFolder } from "./ingest.js";
+import { computeStableTxId, ingestStatementsFolder, LocalizedTxOverride } from "./ingest.js";
 
 const APP_URI = "ui://household-finance/dashboard.html";
 const GITHUB_REPO_URL = "https://github.com/anujjamwal/household-finance-workbench";
@@ -48,6 +48,8 @@ const OVERRIDES_PATH = path.join(DATA_DIR, "user_overrides.json");
 interface WorkspaceConfig {
   statements_dir: string;
   analyses_dir: string;
+  active_report_name?: string;
+  statements_year?: string;
   custom_dataset_path?: string;
   home_city_keywords: string[];
   home_zips: string[];
@@ -59,8 +61,20 @@ interface WorkspaceConfig {
   last_reprocess_files?: string[];
 }
 
+interface DiscoveredReportDir {
+  name: string;
+  label: string;
+  dir: string;
+  has_dataset: boolean;
+  report_files_count: number;
+  updated_at: string;
+  is_root?: boolean;
+}
+
 interface RawTxn {
   id: string;
+  legacy_id?: string;
+  ref_id?: string;
   date: string;
   ym: string;
   account: string;
@@ -81,6 +95,16 @@ interface RawTxn {
   flow: string;
   classification_source?: ClassificationSource;
   confidence?: "high" | "medium" | "low";
+  notes?: string;
+  user_override?: {
+    tier?: string;
+    category?: string;
+    canonical_merchant?: string;
+    notes?: string;
+    trip_id?: string;
+    source?: "manual" | "llm";
+    updated_at?: string;
+  };
 }
 
 interface EffectiveTxn extends RawTxn {
@@ -88,11 +112,14 @@ interface EffectiveTxn extends RawTxn {
   canonical_merchant: string;
   base_tier: string;
   base_category: string;
+  original_category: string;
   tags: string[];
   classification_source: ClassificationSource;
   confidence: "high" | "medium" | "low";
   mapped_by_rule?: string;
   overridden?: boolean;
+  notes?: string;
+  override_updated_at?: string;
   trip_id?: string;
   trip_name?: string;
   trip_match_reason?: string;
@@ -339,6 +366,8 @@ function loadWorkspaceConfig(): WorkspaceConfig {
       return {
         statements_dir: parsed.statements_dir ?? "",
         analyses_dir: parsed.analyses_dir ?? "",
+        active_report_name: parsed.active_report_name ?? "",
+        statements_year: parsed.statements_year ?? "",
         custom_dataset_path: parsed.custom_dataset_path,
         home_city_keywords: parsed.home_city_keywords ?? [],
         home_zips: parsed.home_zips ?? [],
@@ -358,6 +387,8 @@ function loadWorkspaceConfig(): WorkspaceConfig {
     return {
       statements_dir: "",
       analyses_dir: path.dirname(LEGACY_DATA_PATH),
+      active_report_name: "",
+      statements_year: "",
       custom_dataset_path: LEGACY_DATA_PATH,
       home_city_keywords: [],
       home_zips: [],
@@ -370,6 +401,8 @@ function loadWorkspaceConfig(): WorkspaceConfig {
   return {
     statements_dir: "",
     analyses_dir: "",
+    active_report_name: "",
+    statements_year: "",
     home_city_keywords: ["SEATTLE", "BELLEVUE", "WA"],
     home_zips: ["98101", "98102", "98109", "98004"],
     enable_gmail: true,
@@ -384,11 +417,197 @@ function saveWorkspaceConfig(cfg: WorkspaceConfig) {
   fs.writeFileSync(WORKSPACE_CONFIG_PATH, JSON.stringify(cfg, null, 2), "utf8");
 }
 
+function sanitizeReportName(name: string): string {
+  return (name || "")
+    .trim()
+    .replace(/[\/\\]+/g, "-")
+    .replace(/\.\.+/g, "")
+    .replace(/[^a-zA-Z0-9._\-\s]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}
+
+const IGNORED_ANALYSES_SUBDIRS = new Set([
+  "reports",
+  "node_modules",
+  ".git",
+  "dist",
+  "src",
+  "assets",
+  "data",
+  "finance-app",
+  "household-finance-workbench",
+]);
+
+function countMdFilesInDir(dir: string): number {
+  let cnt = 0;
+  const ignore = new Set(["readme.md", "license.md", "changelog.md"]);
+  const scan = (d: string) => {
+    try {
+      for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+        if (ent.isFile() && !ent.name.startsWith(".") && /\.(md|markdown)$/i.test(ent.name) && !ignore.has(ent.name.toLowerCase())) {
+          cnt++;
+        }
+      }
+    } catch { /* ignore */ }
+  };
+  scan(dir);
+  const sub = path.join(dir, "reports");
+  if (fs.existsSync(sub)) scan(sub);
+  return cnt;
+}
+
+function discoverAvailableReports(analysesDir: string): DiscoveredReportDir[] {
+  if (!analysesDir || !fs.existsSync(analysesDir)) return [];
+  const found: DiscoveredReportDir[] = [];
+  try {
+    const entries = fs.readdirSync(analysesDir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (!ent.isDirectory() || ent.name.startsWith(".") || IGNORED_ANALYSES_SUBDIRS.has(ent.name.toLowerCase())) continue;
+      const fullDir = path.join(analysesDir, ent.name);
+      const dsPath = path.join(fullDir, "audit_dataset.json");
+      const ovPath = path.join(fullDir, "transaction_overrides.json");
+      const hasDs = fs.existsSync(dsPath);
+      const mdCount = countMdFilesInDir(fullDir);
+      if (!hasDs && !fs.existsSync(ovPath) && mdCount === 0) continue;
+      let mtimeMs = 0;
+      try {
+        mtimeMs = hasDs ? fs.statSync(dsPath).mtimeMs : fs.statSync(fullDir).mtimeMs;
+      } catch { /* ignore */ }
+      found.push({
+        name: ent.name,
+        label: ent.name,
+        dir: fullDir,
+        has_dataset: hasDs,
+        report_files_count: mdCount,
+        updated_at: mtimeMs ? new Date(mtimeMs).toISOString().slice(0, 10) : "",
+      });
+    }
+  } catch { /* ignore */ }
+
+  // Sort newest year / newest updated_at first so the latest report is picked up automatically
+  found.sort((a, b) => {
+    const ya = a.name.match(/^(\d{4})/)?.[1] || "";
+    const yb = b.name.match(/^(\d{4})/)?.[1] || "";
+    if (ya !== yb) return yb.localeCompare(ya);
+    if (a.updated_at !== b.updated_at) return b.updated_at.localeCompare(a.updated_at);
+    return b.name.localeCompare(a.name);
+  });
+
+  // Also include root analysesDir if it directly has audit_dataset.json or top-level markdown reports
+  const rootHasDs = fs.existsSync(path.join(analysesDir, "audit_dataset.json"));
+  const rootMdCount = countMdFilesInDir(analysesDir);
+  if (rootHasDs || rootMdCount > 0) {
+    let mtimeMs = 0;
+    try {
+      mtimeMs = rootHasDs ? fs.statSync(path.join(analysesDir, "audit_dataset.json")).mtimeMs : fs.statSync(analysesDir).mtimeMs;
+    } catch { /* ignore */ }
+    found.push({
+      name: "__root__",
+      label: `${path.basename(analysesDir)} (Root)`,
+      dir: analysesDir,
+      has_dataset: rootHasDs,
+      report_files_count: rootMdCount,
+      updated_at: mtimeMs ? new Date(mtimeMs).toISOString().slice(0, 10) : "",
+      is_root: true,
+    });
+  }
+  return found;
+}
+
+function discoverStatementYears(statementsDir: string): string[] {
+  if (!statementsDir || !fs.existsSync(statementsDir)) return [];
+  const years: string[] = [];
+  try {
+    for (const ent of fs.readdirSync(statementsDir, { withFileTypes: true })) {
+      if (!ent.isDirectory() || ent.name.startsWith(".")) continue;
+      const subDir = path.join(statementsDir, ent.name);
+      const hasCsv = fs.readdirSync(subDir).some((f) => f.toLowerCase().endsWith(".csv"));
+      if (hasCsv || /^\d{4}/.test(ent.name)) years.push(ent.name);
+    }
+  } catch { /* ignore */ }
+  years.sort((a, b) => b.localeCompare(a));
+  return years;
+}
+
+function resolveEffectiveDirs(cfg: WorkspaceConfig): {
+  available_reports: DiscoveredReportDir[];
+  available_statement_years: string[];
+  effective_report_name: string;
+  effective_analyses_dir: string;
+  effective_statements_dir: string;
+  effective_statements_year: string;
+} {
+  const available_reports = !cfg.use_demo_data && cfg.analyses_dir ? discoverAvailableReports(cfg.analyses_dir) : [];
+  const available_statement_years = !cfg.use_demo_data && cfg.statements_dir ? discoverStatementYears(cfg.statements_dir) : [];
+
+  let effective_report_name = (cfg.active_report_name || "").trim();
+  if (!effective_report_name && available_reports.length > 0) {
+    // Automatically pick up the latest named report directory!
+    effective_report_name = available_reports[0].name;
+  }
+
+  let effective_analyses_dir = cfg.analyses_dir || "";
+  if (cfg.analyses_dir && effective_report_name && effective_report_name !== "__root__") {
+    const safe = sanitizeReportName(effective_report_name);
+    if (safe) {
+      effective_analyses_dir = path.join(cfg.analyses_dir, safe);
+      effective_report_name = safe;
+    }
+  }
+
+  // Resolve per-year statements directory if available
+  let effective_statements_dir = cfg.statements_dir || "";
+  let effective_statements_year = (cfg.statements_year || "").trim();
+  if (cfg.statements_dir && fs.existsSync(cfg.statements_dir)) {
+    const candidates: string[] = [];
+    if (effective_statements_year && effective_statements_year !== "__root__") candidates.push(effective_statements_year);
+    if (effective_report_name && effective_report_name !== "__root__") {
+      candidates.push(effective_report_name);
+      const yrMatch = effective_report_name.match(/\b(20\d{2})\b/);
+      if (yrMatch) candidates.push(yrMatch[1]);
+    }
+    let matchedYear = "";
+    for (const cand of candidates) {
+      const sub = path.join(cfg.statements_dir, cand);
+      if (fs.existsSync(sub) && fs.statSync(sub).isDirectory()) {
+        effective_statements_dir = sub;
+        matchedYear = cand;
+        break;
+      }
+    }
+    if (!matchedYear && effective_statements_year !== "__root__" && available_statement_years.length > 0) {
+      // If root statements_dir has NO top-level CSVs, auto-select the latest year folder!
+      const rootHasCsv = fs.readdirSync(cfg.statements_dir).some((f) => f.toLowerCase().endsWith(".csv"));
+      if (!rootHasCsv) {
+        matchedYear = available_statement_years[0];
+        effective_statements_dir = path.join(cfg.statements_dir, matchedYear);
+      }
+    }
+    effective_statements_year = matchedYear;
+  }
+
+  return {
+    available_reports,
+    available_statement_years,
+    effective_report_name,
+    effective_analyses_dir,
+    effective_statements_dir,
+    effective_statements_year,
+  };
+}
+
 function resolveActiveDatasetPath(cfg: WorkspaceConfig): { datasetPath: string; isDemo: boolean } {
   if (!cfg.use_demo_data) {
-    if (cfg.analyses_dir) {
-      const processed = path.join(cfg.analyses_dir, "audit_dataset.json");
+    const eff = resolveEffectiveDirs(cfg);
+    if (eff.effective_analyses_dir) {
+      const processed = path.join(eff.effective_analyses_dir, "audit_dataset.json");
       if (fs.existsSync(processed)) return { datasetPath: processed, isDemo: false };
+    }
+    if (cfg.analyses_dir) {
+      const rootProcessed = path.join(cfg.analyses_dir, "audit_dataset.json");
+      if (fs.existsSync(rootProcessed)) return { datasetPath: rootProcessed, isDemo: false };
     }
     if (cfg.custom_dataset_path && fs.existsSync(cfg.custom_dataset_path)) {
       return { datasetPath: cfg.custom_dataset_path, isDemo: false };
@@ -569,10 +788,106 @@ function saveOverrides(ov: UserOverrides) {
   fs.writeFileSync(OVERRIDES_PATH, JSON.stringify(ov, null, 2), "utf8");
 }
 
+function getAnalysesOverridesPath(cfg: WorkspaceConfig): string {
+  if (cfg.use_demo_data || !cfg.analyses_dir) return "";
+  const eff = resolveEffectiveDirs(cfg);
+  return eff.effective_analyses_dir ? path.join(eff.effective_analyses_dir, "transaction_overrides.json") : "";
+}
+
+function loadAnalysesTxOverrides(cfg: WorkspaceConfig): Record<string, LocalizedTxOverride> {
+  const filePath = getAnalysesOverridesPath(cfg);
+  if (!filePath || !fs.existsSync(filePath)) return {};
+  try {
+    const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return parsed?.overrides && typeof parsed.overrides === "object" ? parsed.overrides : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAnalysesTxOverrides(cfg: WorkspaceConfig, overrides: Record<string, LocalizedTxOverride>) {
+  const filePath = getAnalysesOverridesPath(cfg);
+  if (!filePath) return;
+  try {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(
+      filePath,
+      JSON.stringify({ schema_version: 1, updated_at: new Date().toISOString(), overrides }, null, 2),
+      "utf8"
+    );
+  } catch (e) {
+    console.error("Failed to save analyses transaction_overrides.json:", e);
+  }
+}
+
+function syncRecordOverrideIntoDatasetFile(
+  cfg: WorkspaceConfig,
+  txId: string,
+  legacyId: string | undefined,
+  overrideData: LocalizedTxOverride | null
+) {
+  if (cfg.use_demo_data || !cfg.analyses_dir) return;
+  const eff = resolveEffectiveDirs(cfg);
+  const dsPath = path.join(eff.effective_analyses_dir || cfg.analyses_dir, "audit_dataset.json");
+  if (!fs.existsSync(dsPath)) return;
+  try {
+    const raw = JSON.parse(fs.readFileSync(dsPath, "utf8"));
+    if (!Array.isArray(raw.transactions)) return;
+    let changed = false;
+    const occCounts = new Map<string, number>();
+    for (const t of raw.transactions as RawTxn[]) {
+      let curId = t.id;
+      if (!curId || !curId.startsWith("TX-")) {
+        const occKey = `${t.source}|${t.account}|${t.date}|${Math.round((t.amount || 0) * 100)}|${(t.merchant || "").toUpperCase()}`;
+        const occ = (occCounts.get(occKey) || 0) + 1;
+        occCounts.set(occKey, occ);
+        const computed = computeStableTxId({
+          source: t.source,
+          account: t.account,
+          date: t.date,
+          amount: t.amount,
+          merchant: t.merchant,
+          refId: t.ref_id,
+          occurrence: occ,
+        });
+        if (!t.legacy_id && t.id) t.legacy_id = t.id;
+        t.id = computed;
+        curId = computed;
+        changed = true;
+      }
+      if (curId === txId || (legacyId && (t.legacy_id === legacyId || t.id === legacyId))) {
+        if (!overrideData) {
+          delete t.notes;
+          delete t.user_override;
+        } else {
+          if (overrideData.notes) t.notes = overrideData.notes;
+          else delete t.notes;
+          t.user_override = {
+            ...(overrideData.tier ? { tier: overrideData.tier } : {}),
+            ...(overrideData.category ? { category: overrideData.category } : {}),
+            ...(overrideData.canonical_merchant ? { canonical_merchant: overrideData.canonical_merchant } : {}),
+            ...(overrideData.notes ? { notes: overrideData.notes } : {}),
+            ...(overrideData.trip_id ? { trip_id: overrideData.trip_id } : {}),
+            source: overrideData.source || "manual",
+            updated_at: overrideData.updated_at,
+          };
+        }
+        changed = true;
+      }
+    }
+    if (changed) {
+      fs.writeFileSync(dsPath, JSON.stringify(raw, null, 2), "utf8");
+    }
+  } catch (e) {
+    console.error("Failed to sync localized override into audit_dataset.json:", e);
+  }
+}
+
 function buildLiveModel() {
   const cfg = loadWorkspaceConfig();
   const raw = loadRawDataset(cfg);
   const ov = loadOverrides(raw);
+  const analysesTxOv = loadAnalysesTxOverrides(cfg);
 
   const rules = ov.merchant_rules;
   const homeExclusions = [
@@ -582,7 +897,27 @@ function buildLiveModel() {
   const homeZips = new Set(cfg.home_zips.map((z) => z.trim()).filter(Boolean));
   const tripMap = new Map(ov.trips.map((tr) => [tr.id, tr]));
 
+  const occCounts = new Map<string, number>();
   const effectiveTxns: EffectiveTxn[] = (raw.transactions as RawTxn[]).map((t) => {
+    // Guarantee every processed record has a deterministic, reprocess-stable unique ID (TX-...)
+    let stableId = t.id;
+    let legacyId = t.legacy_id;
+    if (!stableId || !stableId.startsWith("TX-")) {
+      const occKey = `${t.source}|${t.account}|${t.date}|${Math.round((t.amount || 0) * 100)}|${(t.merchant || "").toUpperCase()}`;
+      const occ = (occCounts.get(occKey) || 0) + 1;
+      occCounts.set(occKey, occ);
+      if (t.id) legacyId = t.id;
+      stableId = computeStableTxId({
+        source: t.source,
+        account: t.account,
+        date: t.date,
+        amount: t.amount,
+        merchant: t.merchant,
+        refId: t.ref_id,
+        occurrence: occ,
+      });
+    }
+
     const unmasked = t.unmasked_merchant || unmaskVendor(t.merchant).clean;
     let canonical = unmasked;
     let tier = t.tier;
@@ -591,6 +926,8 @@ function buildLiveModel() {
     let confidence: "high" | "medium" | "low" = t.confidence || "high";
     let mapped_by_rule: string | undefined;
     let overridden = false;
+    let notes = t.notes || t.user_override?.notes || "";
+    let override_updated_at = t.user_override?.updated_at;
     const tags = new Set<string>(t.tags ?? []);
     if (category.startsWith("Dining")) tags.add("dining");
 
@@ -628,19 +965,39 @@ function buildLiveModel() {
       }
     }
 
-    // Apply per-transaction manual or LLM overrides
-    const txOv = ov.tx_overrides[t.id];
+    const original_category = category;
+
+    // Apply localized per-transaction override (priority: analyses_dir/transaction_overrides.json -> embedded record user_override -> plugin_data user_overrides)
+    const txOv =
+      analysesTxOv[stableId] ||
+      (legacyId ? analysesTxOv[legacyId] : undefined) ||
+      t.user_override ||
+      ov.tx_overrides[stableId] ||
+      (legacyId ? ov.tx_overrides[legacyId] : undefined);
+
     if (txOv) {
-      if (txOv.canonical_merchant) canonical = txOv.canonical_merchant;
-      if (txOv.tier) tier = txOv.tier;
+      if (txOv.canonical_merchant) {
+        canonical = txOv.canonical_merchant;
+        overridden = true;
+      }
+      if (txOv.tier) {
+        tier = txOv.tier;
+        overridden = true;
+      }
       if (txOv.category) {
         category = normalizeCategoryName(txOv.category);
         if (category.startsWith("Dining")) tags.add("dining");
         classification_source = txOv.source || "manual";
         confidence = "high";
         tags.delete("needs-llm-review");
+        overridden = true;
       }
-      overridden = true;
+      if (txOv.notes !== undefined) {
+        notes = txOv.notes;
+      }
+      if ("updated_at" in txOv && txOv.updated_at) {
+        override_updated_at = txOv.updated_at;
+      }
     }
 
     const base_tier = tier;
@@ -652,7 +1009,10 @@ function buildLiveModel() {
     let trip_match_reason: string | undefined;
     let reclassified_to_travel = false;
 
-    const manualTrip = ov.tx_trip_overrides[t.id];
+    const manualTrip =
+      (txOv && "trip_id" in txOv ? txOv.trip_id : undefined) ||
+      ov.tx_trip_overrides[stableId] ||
+      (legacyId ? ov.tx_trip_overrides[legacyId] : undefined);
     if (manualTrip === "NONE") {
       // Explicitly marked At Home
     } else if (manualTrip && tripMap.has(manualTrip)) {
@@ -769,11 +1129,14 @@ function buildLiveModel() {
 
     return {
       ...t,
+      id: stableId,
+      ...(legacyId ? { legacy_id: legacyId } : {}),
       raw_merchant: t.merchant,
       unmasked_merchant: unmasked,
       canonical_merchant: canonical,
       base_tier,
       base_category,
+      original_category,
       tags: [...tags].sort(),
       classification_source,
       confidence,
@@ -781,6 +1144,8 @@ function buildLiveModel() {
       category,
       mapped_by_rule,
       overridden,
+      ...(notes ? { notes } : {}),
+      ...(override_updated_at ? { override_updated_at } : {}),
       trip_id,
       trip_name,
       trip_match_reason,
@@ -1005,8 +1370,9 @@ function buildLiveModel() {
     .sort((a, b) => Math.abs(b.total) - Math.abs(a.total))
     .slice(0, 80);
 
-  // Merge Markdown reports directly from configured analyses_dir (+ analyses_dir/reports) with saved in-app reports
-  const fileReports = !cfg.use_demo_data && cfg.analyses_dir ? loadReportsFromAnalysesDir(cfg.analyses_dir) : [];
+  // Merge Markdown reports directly from effective report directory (+ reports/) with saved in-app reports
+  const eff = resolveEffectiveDirs(cfg);
+  const fileReports = !cfg.use_demo_data && eff.effective_analyses_dir ? loadReportsFromAnalysesDir(eff.effective_analyses_dir) : [];
   const seenPaths = new Set(fileReports.map((r) => r.file_path).filter(Boolean));
   const seenTitles = new Set(fileReports.map((r) => r.title.trim().toLowerCase()));
   const mergedReports: LlmReport[] = [...fileReports];
@@ -1024,15 +1390,20 @@ function buildLiveModel() {
   }
 
   const existingMetaReport = raw.meta?.report_path && fs.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
-  const effectiveReportPath = existingMetaReport || fileReports[0]?.file_path || "";
+  const effectiveReportPath = fileReports[0]?.file_path || existingMetaReport || "";
 
   return {
     meta: {
       ...(raw.meta || {}),
       report_path: effectiveReportPath,
-      analyses_dir: cfg.analyses_dir || "",
+      analyses_dir: eff.effective_analyses_dir || cfg.analyses_dir || "",
+      active_report_name: eff.effective_report_name,
+      effective_statements_dir: eff.effective_statements_dir,
+      effective_statements_year: eff.effective_statements_year,
+      available_reports: eff.available_reports,
+      available_statement_years: eff.available_statement_years,
       file_reports_count: fileReports.length,
-      overrides_count: Object.keys(ov.tx_overrides).length,
+      overrides_count: effectiveTxns.filter((t) => t.overridden || Boolean(t.notes)).length,
       rules_count: rules.length,
       github_repo_url: GITHUB_REPO_URL,
       github_issues_url: GITHUB_ISSUES_URL,
@@ -1082,10 +1453,13 @@ function filterTransactions(
     const q = opts.search.trim().toLowerCase();
     rows = rows.filter(
       (t) =>
+        t.id.toLowerCase().includes(q) ||
+        (t.legacy_id && t.legacy_id.toLowerCase().includes(q)) ||
         t.canonical_merchant.toLowerCase().includes(q) ||
         t.raw_merchant.toLowerCase().includes(q) ||
         t.category.toLowerCase().includes(q) ||
         t.base_category.toLowerCase().includes(q) ||
+        (t.notes && t.notes.toLowerCase().includes(q)) ||
         (t.trip_name && t.trip_name.toLowerCase().includes(q)) ||
         (t.passenger && t.passenger.toLowerCase().includes(q)) ||
         t.tags.some((tg) => tg.includes(q)) ||
@@ -1105,7 +1479,9 @@ function filterTransactions(
   }
   if (opts.tag && opts.tag !== "ALL") rows = rows.filter((t) => t.tags.includes(opts.tag!));
   if (opts.classification_status && opts.classification_status !== "ALL") {
-    rows = rows.filter((t) => t.classification_source === opts.classification_status);
+    if (opts.classification_status === "edited") rows = rows.filter((t) => Boolean(t.overridden));
+    else if (opts.classification_status === "has_note") rows = rows.filter((t) => Boolean(t.notes && t.notes.trim()));
+    else rows = rows.filter((t) => t.classification_source === opts.classification_status);
   }
   if (opts.trip && opts.trip !== "ALL") {
     if (opts.trip === "ANY_TRIP") rows = rows.filter((t) => Boolean(t.trip_id));
@@ -1248,7 +1624,7 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
 
 const server = new McpServer({
   name: "household-finance",
-  version: "2.2.0",
+  version: "2.3.0",
 });
 
 // UI Resource
@@ -1324,7 +1700,7 @@ server.registerTool(
       flow: z.enum(["ALL", "spend", "outflow", "inflow", "credit"]).optional(),
       trip: z.string().optional(),
       tag: z.string().optional(),
-      classification_status: z.enum(["ALL", "rule", "deterministic", "llm", "manual", "unmapped"]).optional(),
+      classification_status: z.enum(["ALL", "rule", "deterministic", "llm", "manual", "unmapped", "edited", "has_note"]).optional(),
       min_amount: z.number().optional(),
       max_amount: z.number().optional(),
       sort: z
@@ -1398,45 +1774,72 @@ server.registerTool(
   }
 );
 
-// Tool 4: Purchase Categorization
+// Tool 4: Specific-Expense Recategorization & Localized Notes
 server.registerTool(
   "recategorize_transaction",
   {
-    title: "Recategorize Purchase",
+    title: "Recategorize Specific Expense & Add Notes",
     description:
-      "Persistently recategorize a transaction (and optionally create a substring/regex merchant mapping rule or override its Trip tag). Automatically recomputes all dashboard totals.",
+      "Persistently recategorize a specific expense by its unique transaction ID (TX-...), add/update localized notes, override its merchant display name or Trip tag, or reset its override (reset=true). Localized overrides & notes are saved directly in analyses_dir/transaction_overrides.json and synced onto the processed record in audit_dataset.json so they survive every statement reprocess.",
     inputSchema: {
-      tx_id: z.string().describe("Transaction ID (e.g. T0042)"),
-      category: z.string().describe("New category name"),
+      tx_id: z.string().describe("Unique transaction ID (e.g. TX-8f4a21c90b1e)"),
+      category: z.string().optional().describe("New category name for this specific expense"),
       tier: z.string().optional(),
-      canonical_merchant: z.string().optional(),
-      apply_to_merchant: z.boolean().optional(),
+      canonical_merchant: z.string().optional().describe("Optional localized merchant label for this specific expense"),
+      notes: z.string().optional().describe("Localized note for this specific expense (e.g. 'Work reimbursable', 'Birthday gift', 'Amazon order item details')"),
+      apply_to_merchant: z.boolean().optional().describe("Default false (localized to this single expense). Set true to also create a reusable Merchant Rule."),
       match_mode: z.enum(["substring", "regex"]).optional(),
       trip_id: z.string().optional().describe("'AUTO', 'NONE', or a Trip ID"),
       source: z.enum(["manual", "llm"]).optional(),
+      reset: z.boolean().optional().describe("Set true to clear localized category/merchant/note/trip overrides for this expense"),
     },
     _meta: { ui: { visibility: ["model", "app"] } },
   },
   async (args) => {
     const m = buildLiveModel();
-    const target = m.transactions.find((t) => t.id === args.tx_id);
+    const target = m.transactions.find((t) => t.id === args.tx_id || t.legacy_id === args.tx_id);
     if (!target) return { content: [{ type: "text", text: `Transaction ${args.tx_id} not found.` }], isError: true };
 
-    let chosenTier = args.tier || target.base_tier;
-    if (!args.tier) {
-      const existing = m.transactions.find((t) => t.base_category === args.category);
-      if (existing) chosenTier = existing.base_tier;
-    }
-
+    const txId = target.id;
     const cfg = loadWorkspaceConfig();
     const raw = loadRawDataset(cfg);
     const ov = loadOverrides(raw);
+    const analysesTxOv = loadAnalysesTxOverrides(cfg);
+
+    if (args.reset) {
+      delete ov.tx_overrides[txId];
+      if (target.legacy_id) delete ov.tx_overrides[target.legacy_id];
+      delete ov.tx_trip_overrides[txId];
+      if (target.legacy_id) delete ov.tx_trip_overrides[target.legacy_id];
+      delete analysesTxOv[txId];
+      if (target.legacy_id) delete analysesTxOv[target.legacy_id];
+      saveOverrides(ov);
+      saveAnalysesTxOverrides(cfg, analysesTxOv);
+      syncRecordOverrideIntoDatasetFile(cfg, txId, target.legacy_id, null);
+      const updated = makeDashboardPayload();
+      return {
+        content: [{ type: "text", text: `Reset localized overrides & notes for ${txId} (${target.raw_merchant}) back to automatic classification.` }],
+        structuredContent: { ok: true, tx_id: txId, dashboard: updated },
+      };
+    }
+
+    const normalizedCat = args.category ? normalizeCategoryName(args.category) : undefined;
+    let chosenTier = args.tier || target.base_tier;
+    if (!args.tier && normalizedCat) {
+      const existing = m.transactions.find((t) => t.base_category === normalizedCat);
+      if (existing) chosenTier = existing.base_tier;
+    }
 
     if (args.trip_id !== undefined) {
-      if (args.trip_id === "AUTO" || args.trip_id === "") delete ov.tx_trip_overrides[args.tx_id];
-      else ov.tx_trip_overrides[args.tx_id] = args.trip_id;
+      if (args.trip_id === "AUTO" || args.trip_id === "") {
+        delete ov.tx_trip_overrides[txId];
+        if (target.legacy_id) delete ov.tx_trip_overrides[target.legacy_id];
+      } else {
+        ov.tx_trip_overrides[txId] = args.trip_id;
+      }
     }
-    if (args.apply_to_merchant) {
+
+    if (args.apply_to_merchant && normalizedCat) {
       const pat = target.raw_merchant.trim();
       const idx = ov.merchant_rules.findIndex((r) => r.pattern.toUpperCase() === pat.toUpperCase());
       const rule: MerchantRule = {
@@ -1445,26 +1848,86 @@ server.registerTool(
         match_mode: args.match_mode || "substring",
         canonical_name: args.canonical_merchant || target.canonical_merchant,
         tier: chosenTier,
-        category: args.category,
-        notes: "Created from inline recategorization",
+        category: normalizedCat,
+        notes: args.notes || "Created from inline recategorization",
         updated_at: new Date().toISOString().slice(0, 10),
       };
       if (idx >= 0) ov.merchant_rules[idx] = rule;
       else ov.merchant_rules.unshift(rule);
-    } else if (args.category !== target.category || (args.canonical_merchant && args.canonical_merchant !== target.canonical_merchant) || (args.tier && args.tier !== target.base_tier)) {
-      ov.tx_overrides[args.tx_id] = {
-        ...ov.tx_overrides[args.tx_id],
-        tier: chosenTier,
-        category: args.category,
-        canonical_merchant: args.canonical_merchant || ov.tx_overrides[args.tx_id]?.canonical_merchant,
-        source: args.source || "manual",
-      };
     }
+
+    // Always persist localized note / single-expense override when not exclusively creating a global rule (or when notes/trip/single-expense edit provided)
+    const nowIso = new Date().toISOString();
+    const prevLocal = analysesTxOv[txId] || ov.tx_overrides[txId] || {};
+    const nextLocal: LocalizedTxOverride = {
+      tx_id: txId,
+      ...(prevLocal.tier ? { tier: prevLocal.tier } : {}),
+      ...(prevLocal.category ? { category: prevLocal.category } : {}),
+      ...(prevLocal.canonical_merchant ? { canonical_merchant: prevLocal.canonical_merchant } : {}),
+      ...(prevLocal.notes ? { notes: prevLocal.notes } : {}),
+      ...("trip_id" in prevLocal && prevLocal.trip_id ? { trip_id: prevLocal.trip_id } : {}),
+      source: args.source || prevLocal.source || "manual",
+      updated_at: nowIso,
+    };
+
+    let hasLocalizedChange = false;
+    if (!args.apply_to_merchant) {
+      if (normalizedCat && normalizedCat !== target.category) {
+        nextLocal.category = normalizedCat;
+        nextLocal.tier = chosenTier;
+        hasLocalizedChange = true;
+      } else if (args.tier && args.tier !== target.base_tier) {
+        nextLocal.tier = chosenTier;
+        hasLocalizedChange = true;
+      }
+      if (args.canonical_merchant && args.canonical_merchant.trim() && args.canonical_merchant.trim() !== target.canonical_merchant) {
+        nextLocal.canonical_merchant = args.canonical_merchant.trim();
+        hasLocalizedChange = true;
+      }
+    }
+    if (args.notes !== undefined) {
+      const trimmedNote = args.notes.trim();
+      if (trimmedNote) nextLocal.notes = trimmedNote;
+      else delete nextLocal.notes;
+      hasLocalizedChange = true;
+    }
+    if (args.trip_id !== undefined) {
+      if (args.trip_id === "AUTO" || args.trip_id === "") delete nextLocal.trip_id;
+      else nextLocal.trip_id = args.trip_id;
+      hasLocalizedChange = true;
+    }
+
+    if (hasLocalizedChange) {
+      const isEmpty = !nextLocal.category && !nextLocal.tier && !nextLocal.canonical_merchant && !nextLocal.notes && !nextLocal.trip_id;
+      if (isEmpty) {
+        delete ov.tx_overrides[txId];
+        delete analysesTxOv[txId];
+        syncRecordOverrideIntoDatasetFile(cfg, txId, target.legacy_id, null);
+      } else {
+        ov.tx_overrides[txId] = {
+          tier: nextLocal.tier,
+          category: nextLocal.category,
+          canonical_merchant: nextLocal.canonical_merchant,
+          notes: nextLocal.notes,
+          source: nextLocal.source,
+        };
+        analysesTxOv[txId] = nextLocal;
+        syncRecordOverrideIntoDatasetFile(cfg, txId, target.legacy_id, nextLocal);
+      }
+    }
+
     saveOverrides(ov);
+    saveAnalysesTxOverrides(cfg, analysesTxOv);
     const updated = makeDashboardPayload();
+    const notePreview = nextLocal.notes ? ` • Note: "${nextLocal.notes}"` : "";
     return {
-      content: [{ type: "text", text: `Updated ${args.apply_to_merchant ? `all "${target.raw_merchant}" purchases` : args.tx_id} → [${chosenTier}] ${args.category}.` }],
-      structuredContent: { ok: true, dashboard: updated },
+      content: [
+        {
+          type: "text",
+          text: `Updated ${args.apply_to_merchant ? `all "${target.raw_merchant}" purchases` : `${txId} (${target.canonical_merchant})`} → [${chosenTier}] ${normalizedCat || target.category}${notePreview}.`,
+        },
+      ],
+      structuredContent: { ok: true, tx_id: txId, override: nextLocal, dashboard: updated },
     };
   }
 );
@@ -1759,8 +2222,10 @@ server.registerTool(
     inputSchema: {
       action: z.enum(["configure", "reprocess", "save_report"]).default("configure"),
       // configure fields
-      statements_dir: z.string().optional().describe("Absolute path to folder containing bank & credit card CSV statements"),
-      analyses_dir: z.string().optional().describe("Absolute path to folder where processed datasets & audit reports are stored"),
+      statements_dir: z.string().optional().describe("Absolute path to Statements root folder (supports per-year subdirectories like 2025/, 2026/, or flat CSVs)"),
+      analyses_dir: z.string().optional().describe("Absolute path to Analyses root folder (each named/annual report lives in its own subdirectory, e.g. Analyses/2026/)"),
+      active_report_name: z.string().optional().describe("Named/annual report subdirectory under analyses_dir (e.g. '2026', '2025', '2026-Annual-Audit', or '__root__')"),
+      statements_year: z.string().optional().describe("Optional year subdirectory under statements_dir (e.g. '2026', '2025', or '__root__')"),
       custom_dataset_path: z.string().optional().describe("Optional path to an existing audit_dataset.json"),
       home_city_keywords: z.array(z.string()).optional().describe("Home city/state keywords excluded from Travel Intelligence date-window matching"),
       home_zips: z.array(z.string()).optional().describe("Home ZIP codes excluded from Travel Uber matching"),
@@ -1791,12 +2256,14 @@ server.registerTool(
       const ov = loadOverrides(raw);
       const createdAt = new Date().toISOString().slice(0, 10);
 
-      // Save Markdown file inside analyses_dir/reports if configured so the Analyses directory is the source of truth
+      // Save Markdown file inside effective report directory (analyses_dir/<report_name>/reports) if configured
       let savedFile = "";
       let relName = "";
-      if (cfg.analyses_dir) {
+      const eff = resolveEffectiveDirs(cfg);
+      const targetAnalDir = eff.effective_analyses_dir || cfg.analyses_dir;
+      if (targetAnalDir) {
         try {
-          const rptDir = path.join(cfg.analyses_dir, "reports");
+          const rptDir = path.join(targetAnalDir, "reports");
           fs.mkdirSync(rptDir, { recursive: true });
           const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) || "report";
           savedFile = path.join(rptDir, `${createdAt}_${safeName}.md`);
@@ -1834,6 +2301,14 @@ server.registerTool(
     if (args.action === "configure") {
       if (args.statements_dir !== undefined) cfg.statements_dir = args.statements_dir.trim();
       if (args.analyses_dir !== undefined) cfg.analyses_dir = args.analyses_dir.trim();
+      if (args.active_report_name !== undefined) {
+        const rn = args.active_report_name.trim();
+        cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
+      }
+      if (args.statements_year !== undefined) {
+        const sy = args.statements_year.trim();
+        cfg.statements_year = sy === "__root__" ? "__root__" : sanitizeReportName(sy);
+      }
       if (args.custom_dataset_path !== undefined) cfg.custom_dataset_path = args.custom_dataset_path.trim() || undefined;
       if (args.home_city_keywords !== undefined) cfg.home_city_keywords = args.home_city_keywords;
       if (args.home_zips !== undefined) cfg.home_zips = args.home_zips;
@@ -1842,32 +2317,44 @@ server.registerTool(
       if (args.gdrive_backup_folder !== undefined) cfg.gdrive_backup_folder = args.gdrive_backup_folder.trim() || "Household Finance Backups";
       if (args.use_demo_data !== undefined) cfg.use_demo_data = args.use_demo_data;
       saveWorkspaceConfig(cfg);
-      const updated = makeDashboardPayload({ tab: "setup" });
+      const eff = resolveEffectiveDirs(cfg);
+      const updated = makeDashboardPayload({ tab: args.active_report_name !== undefined && args.statements_dir === undefined ? "overview" : "setup" });
       return {
         content: [
           {
             type: "text",
-            text: `Saved workspace settings: statements_dir="${cfg.statements_dir || "(unset)"}", analyses_dir="${cfg.analyses_dir || "(unset)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`,
+            text: `Saved workspace settings: report="${eff.effective_report_name || "(root)"}", statements="${eff.effective_statements_dir || "(unset)"}", analyses="${eff.effective_analyses_dir || "(unset)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`,
           },
         ],
-        structuredContent: { ok: true, workspace: cfg, dashboard: updated },
+        structuredContent: { ok: true, workspace: cfg, resolved: eff, dashboard: updated },
       };
     }
 
     // action === "reprocess"
-    const stmtDir = (args.statements_dir || cfg.statements_dir || "").trim();
-    const analDir = (args.analyses_dir || cfg.analyses_dir || DATA_DIR).trim();
+    if (args.statements_dir !== undefined) cfg.statements_dir = args.statements_dir.trim();
+    if (args.analyses_dir !== undefined) cfg.analyses_dir = args.analyses_dir.trim();
+    if (args.active_report_name !== undefined) {
+      const rn = args.active_report_name.trim();
+      cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
+    }
+    if (args.statements_year !== undefined) {
+      const sy = args.statements_year.trim();
+      cfg.statements_year = sy === "__root__" ? "__root__" : sanitizeReportName(sy);
+    }
+    cfg.use_demo_data = false;
+
+    const eff = resolveEffectiveDirs(cfg);
+    const stmtDir = eff.effective_statements_dir || cfg.statements_dir || "";
+    const analDir = eff.effective_analyses_dir || cfg.analyses_dir || DATA_DIR;
+    const reportLabel = eff.effective_report_name && eff.effective_report_name !== "__root__" ? eff.effective_report_name : "";
     if (!stmtDir) {
       return {
-        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir and analyses_dir first in the Setup tab." }],
+        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir, analyses_dir, and optional Report Name / Year first in the Setup tab." }],
         isError: true,
       };
     }
     try {
-      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords);
-      cfg.statements_dir = stmtDir;
-      cfg.analyses_dir = analDir;
-      cfg.use_demo_data = false;
+      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel);
       cfg.last_reprocessed_at = new Date().toISOString();
       cfg.last_reprocess_files = result.files_processed;
       saveWorkspaceConfig(cfg);
@@ -1885,13 +2372,13 @@ server.registerTool(
           {
             type: "text",
             text: [
-              `Reprocessed ${result.files_processed.length} CSV file(s) from "${stmtDir}" → "${analDir}".`,
+              `Reprocessed ${result.files_processed.length} CSV file(s) from "${stmtDir}" → "${analDir}"${reportLabel ? ` (Report: ${reportLabel})` : ""}.`,
               `- Transactions: ${result.total_transactions} (${result.deterministic_count} deterministic, ${updated.classification_stats.rule_count} matched by rules, ${updated.classification_stats.unmapped_count} unmapped ready for Gemini LLM review).`,
               `- Auto-detected: ${result.subscriptions_detected} subscriptions, ${result.trips_detected} trips.`,
             ].join("\n"),
           },
         ],
-        structuredContent: { ok: true, reprocess: { ...result, dataset: undefined }, dashboard: updated },
+        structuredContent: { ok: true, report_name: reportLabel, reprocess: { ...result, dataset: undefined }, dashboard: updated },
       };
     } catch (err) {
       return {

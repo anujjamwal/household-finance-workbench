@@ -21920,8 +21920,22 @@ var GENERIC_CANCEL_META = [
 ];
 
 // src/ingest.ts
+var import_node_crypto = __toESM(require("node:crypto"), 1);
 var import_node_fs = __toESM(require("node:fs"), 1);
 var import_node_path = __toESM(require("node:path"), 1);
+function computeStableTxId(input) {
+  const cents = Math.round((Number(input.amount) || 0) * 100);
+  const key = [
+    (input.source || "").trim().toUpperCase(),
+    (input.account || "").trim().toUpperCase(),
+    (input.date || "").trim(),
+    String(cents),
+    (input.merchant || "").trim().toUpperCase().replace(/\s+/g, " "),
+    input.refId ? `REF:${input.refId.trim()}` : `OCC:${input.occurrence ?? 1}`
+  ].join("|");
+  const digest = import_node_crypto.default.createHash("sha256").update(key).digest("hex").slice(0, 12);
+  return `TX-${digest}`;
+}
 function parseCSV(text) {
   const rows = [];
   let row = [];
@@ -21995,14 +22009,25 @@ function findCsvFiles(dir) {
   return out.sort();
 }
 var INTERNAL_CC_PAYMENT_RX = /(AUTOPAY PAYMENT\s*-\s*THANK YOU|MOBILE PAYMENT\s*-\s*THANK YOU|ONLINE PAYMENT\s*-\s*THANK YOU|PAYMENT\s*-\s*THANK YOU|AUTOMATIC PAYMENT\s*-\s*THANK|PAYMENT THANK YOU|AMEX EPAYMENT|AMERICAN EXPRESS ACH PMT|APPLECARD GSBANK PAYMENT|HSBC BANK USA.*CARD|ONLINE TRANSFER TO|ONLINE TRANSFER FROM|INTERNET TRANSFER)/i;
-function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
+function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = [], reportName) {
   const files = findCsvFiles(statementsDir);
   if (files.length === 0) {
     throw new Error(`No .csv files found in "${statementsDir}". Export CSV statements from your bank or credit cards into that folder and reprocess.`);
   }
   const dedup = /* @__PURE__ */ new Set();
+  const occCounts = /* @__PURE__ */ new Map();
   const txns = [];
-  let seq = 1;
+  let localizedOverrides = {};
+  if (analysesDir) {
+    const ovFile = import_node_path.default.join(analysesDir, "transaction_overrides.json");
+    try {
+      if (import_node_fs.default.existsSync(ovFile)) {
+        const parsed = JSON.parse(import_node_fs.default.readFileSync(ovFile, "utf8"));
+        localizedOverrides = parsed?.overrides || parsed || {};
+      }
+    } catch {
+    }
+  }
   for (const filePath of files) {
     const baseName = import_node_path.default.basename(filePath);
     const content = import_node_fs.default.readFileSync(filePath, "utf8");
@@ -22037,6 +22062,7 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
       let uberZip = "";
       let foreignSpend = "";
       let cityState = "";
+      let refId = "";
       let flow = "outflow";
       if (isAmex) {
         source = "AMEX";
@@ -22049,6 +22075,7 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
         cityState = (r[idxOf("City/State")] || "").replace(/\s+/g, " ").trim();
         const ext = (r[idxOf("Extended Details")] || "").replace(/\s+/g, " ").trim();
         const ref = (r[idxOf("Reference")] || "").trim();
+        refId = ref;
         if (!dateIso || !merchant || INTERNAL_CC_PAYMENT_RX.test(merchant)) continue;
         const dKey = `AMEX|${dateIso}|${merchant}|${amount}|${ref}`;
         if (dedup.has(dKey)) continue;
@@ -22131,6 +22158,18 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
         if (dedup.has(dKey)) continue;
         dedup.add(dKey);
       }
+      const occKey = `${source}|${account}|${dateIso}|${Math.round(amount * 100)}|${merchant.toUpperCase()}`;
+      const occ = (occCounts.get(occKey) || 0) + 1;
+      occCounts.set(occKey, occ);
+      const stableId = computeStableTxId({
+        source,
+        account,
+        date: dateIso,
+        amount,
+        merchant,
+        refId: refId || void 0,
+        occurrence: occ
+      });
       const cls = classifyDeterministic({
         raw_merchant: merchant,
         amex_category: amexCat,
@@ -22140,8 +22179,10 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
         uber_zip: uberZip || void 0,
         passenger: passenger || void 0
       });
+      const existingOv = localizedOverrides[stableId];
       txns.push({
-        id: `T${String(seq++).padStart(4, "0")}`,
+        id: stableId,
+        ...refId ? { ref_id: refId } : {},
         date: dateIso,
         ym: dateIso.slice(0, 7),
         account,
@@ -22155,13 +22196,15 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
         ...foreignSpend ? { foreign_spend: foreignSpend } : {},
         ...cityState ? { city_state: cityState } : {},
         tags: cls.tags,
-        tier: cls.tier,
-        category: cls.category,
+        tier: existingOv?.tier || cls.tier,
+        category: existingOv?.category || cls.category,
         subcategory: amexCat || appleCat || cls.category,
         amount,
         flow,
-        classification_source: cls.classification_source,
-        confidence: cls.confidence
+        classification_source: existingOv?.category ? existingOv.source || "manual" : cls.classification_source,
+        confidence: existingOv?.category ? "high" : cls.confidence,
+        ...existingOv?.notes ? { notes: existingOv.notes } : {},
+        ...existingOv ? { user_override: { ...existingOv } } : {}
       });
     }
   }
@@ -22306,7 +22349,8 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
   const dataset = {
     meta: {
       household: "Household Finance Workbench",
-      period: minDate && maxDate ? `${minDate} \u2013 ${maxDate}` : "Loaded Statements",
+      report_name: reportName || "",
+      period: minDate && maxDate ? `${minDate} \u2013 ${maxDate}` : reportName || "Loaded Statements",
       generated: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
       verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"})`,
       itemized_coverage_pct: 100,
@@ -22348,7 +22392,7 @@ function ingestStatementsFolder(statementsDir, analysesDir, homeKeywords = []) {
     import_node_fs.default.mkdirSync(analysesDir, { recursive: true });
     import_node_fs.default.writeFileSync(import_node_path.default.join(analysesDir, "audit_dataset.json"), JSON.stringify(dataset, null, 2), "utf8");
     const md = [
-      `# Household Financial Summary (${dataset.meta.period})`,
+      `# ${reportName ? `${reportName} ` : ""}Household Financial Summary (${dataset.meta.period})`,
       ``,
       `- **Statements Processed:** ${files.length} CSV file(s) from \`${statementsDir}\``,
       `- **Total Transactions:** ${txns.length} (${detCount} deterministic, ${unmappedCount} unmapped/needs LLM review)`,
@@ -22586,6 +22630,8 @@ function loadWorkspaceConfig() {
       return {
         statements_dir: parsed.statements_dir ?? "",
         analyses_dir: parsed.analyses_dir ?? "",
+        active_report_name: parsed.active_report_name ?? "",
+        statements_year: parsed.statements_year ?? "",
         custom_dataset_path: parsed.custom_dataset_path,
         home_city_keywords: parsed.home_city_keywords ?? [],
         home_zips: parsed.home_zips ?? [],
@@ -22604,6 +22650,8 @@ function loadWorkspaceConfig() {
     return {
       statements_dir: "",
       analyses_dir: import_node_path2.default.dirname(LEGACY_DATA_PATH),
+      active_report_name: "",
+      statements_year: "",
       custom_dataset_path: LEGACY_DATA_PATH,
       home_city_keywords: [],
       home_zips: [],
@@ -22616,6 +22664,8 @@ function loadWorkspaceConfig() {
   return {
     statements_dir: "",
     analyses_dir: "",
+    active_report_name: "",
+    statements_year: "",
     home_city_keywords: ["SEATTLE", "BELLEVUE", "WA"],
     home_zips: ["98101", "98102", "98109", "98004"],
     enable_gmail: true,
@@ -22628,11 +22678,171 @@ function saveWorkspaceConfig(cfg) {
   import_node_fs2.default.mkdirSync(DATA_DIR, { recursive: true });
   import_node_fs2.default.writeFileSync(WORKSPACE_CONFIG_PATH, JSON.stringify(cfg, null, 2), "utf8");
 }
+function sanitizeReportName(name) {
+  return (name || "").trim().replace(/[\/\\]+/g, "-").replace(/\.\.+/g, "").replace(/[^a-zA-Z0-9._\-\s]/g, "").replace(/\s+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+}
+var IGNORED_ANALYSES_SUBDIRS = /* @__PURE__ */ new Set([
+  "reports",
+  "node_modules",
+  ".git",
+  "dist",
+  "src",
+  "assets",
+  "data",
+  "finance-app",
+  "household-finance-workbench"
+]);
+function countMdFilesInDir(dir) {
+  let cnt = 0;
+  const ignore = /* @__PURE__ */ new Set(["readme.md", "license.md", "changelog.md"]);
+  const scan = (d) => {
+    try {
+      for (const ent of import_node_fs2.default.readdirSync(d, { withFileTypes: true })) {
+        if (ent.isFile() && !ent.name.startsWith(".") && /\.(md|markdown)$/i.test(ent.name) && !ignore.has(ent.name.toLowerCase())) {
+          cnt++;
+        }
+      }
+    } catch {
+    }
+  };
+  scan(dir);
+  const sub = import_node_path2.default.join(dir, "reports");
+  if (import_node_fs2.default.existsSync(sub)) scan(sub);
+  return cnt;
+}
+function discoverAvailableReports(analysesDir) {
+  if (!analysesDir || !import_node_fs2.default.existsSync(analysesDir)) return [];
+  const found = [];
+  try {
+    const entries = import_node_fs2.default.readdirSync(analysesDir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (!ent.isDirectory() || ent.name.startsWith(".") || IGNORED_ANALYSES_SUBDIRS.has(ent.name.toLowerCase())) continue;
+      const fullDir = import_node_path2.default.join(analysesDir, ent.name);
+      const dsPath = import_node_path2.default.join(fullDir, "audit_dataset.json");
+      const ovPath = import_node_path2.default.join(fullDir, "transaction_overrides.json");
+      const hasDs = import_node_fs2.default.existsSync(dsPath);
+      const mdCount = countMdFilesInDir(fullDir);
+      if (!hasDs && !import_node_fs2.default.existsSync(ovPath) && mdCount === 0) continue;
+      let mtimeMs = 0;
+      try {
+        mtimeMs = hasDs ? import_node_fs2.default.statSync(dsPath).mtimeMs : import_node_fs2.default.statSync(fullDir).mtimeMs;
+      } catch {
+      }
+      found.push({
+        name: ent.name,
+        label: ent.name,
+        dir: fullDir,
+        has_dataset: hasDs,
+        report_files_count: mdCount,
+        updated_at: mtimeMs ? new Date(mtimeMs).toISOString().slice(0, 10) : ""
+      });
+    }
+  } catch {
+  }
+  found.sort((a, b) => {
+    const ya = a.name.match(/^(\d{4})/)?.[1] || "";
+    const yb = b.name.match(/^(\d{4})/)?.[1] || "";
+    if (ya !== yb) return yb.localeCompare(ya);
+    if (a.updated_at !== b.updated_at) return b.updated_at.localeCompare(a.updated_at);
+    return b.name.localeCompare(a.name);
+  });
+  const rootHasDs = import_node_fs2.default.existsSync(import_node_path2.default.join(analysesDir, "audit_dataset.json"));
+  const rootMdCount = countMdFilesInDir(analysesDir);
+  if (rootHasDs || rootMdCount > 0) {
+    let mtimeMs = 0;
+    try {
+      mtimeMs = rootHasDs ? import_node_fs2.default.statSync(import_node_path2.default.join(analysesDir, "audit_dataset.json")).mtimeMs : import_node_fs2.default.statSync(analysesDir).mtimeMs;
+    } catch {
+    }
+    found.push({
+      name: "__root__",
+      label: `${import_node_path2.default.basename(analysesDir)} (Root)`,
+      dir: analysesDir,
+      has_dataset: rootHasDs,
+      report_files_count: rootMdCount,
+      updated_at: mtimeMs ? new Date(mtimeMs).toISOString().slice(0, 10) : "",
+      is_root: true
+    });
+  }
+  return found;
+}
+function discoverStatementYears(statementsDir) {
+  if (!statementsDir || !import_node_fs2.default.existsSync(statementsDir)) return [];
+  const years = [];
+  try {
+    for (const ent of import_node_fs2.default.readdirSync(statementsDir, { withFileTypes: true })) {
+      if (!ent.isDirectory() || ent.name.startsWith(".")) continue;
+      const subDir = import_node_path2.default.join(statementsDir, ent.name);
+      const hasCsv = import_node_fs2.default.readdirSync(subDir).some((f) => f.toLowerCase().endsWith(".csv"));
+      if (hasCsv || /^\d{4}/.test(ent.name)) years.push(ent.name);
+    }
+  } catch {
+  }
+  years.sort((a, b) => b.localeCompare(a));
+  return years;
+}
+function resolveEffectiveDirs(cfg) {
+  const available_reports = !cfg.use_demo_data && cfg.analyses_dir ? discoverAvailableReports(cfg.analyses_dir) : [];
+  const available_statement_years = !cfg.use_demo_data && cfg.statements_dir ? discoverStatementYears(cfg.statements_dir) : [];
+  let effective_report_name = (cfg.active_report_name || "").trim();
+  if (!effective_report_name && available_reports.length > 0) {
+    effective_report_name = available_reports[0].name;
+  }
+  let effective_analyses_dir = cfg.analyses_dir || "";
+  if (cfg.analyses_dir && effective_report_name && effective_report_name !== "__root__") {
+    const safe = sanitizeReportName(effective_report_name);
+    if (safe) {
+      effective_analyses_dir = import_node_path2.default.join(cfg.analyses_dir, safe);
+      effective_report_name = safe;
+    }
+  }
+  let effective_statements_dir = cfg.statements_dir || "";
+  let effective_statements_year = (cfg.statements_year || "").trim();
+  if (cfg.statements_dir && import_node_fs2.default.existsSync(cfg.statements_dir)) {
+    const candidates = [];
+    if (effective_statements_year && effective_statements_year !== "__root__") candidates.push(effective_statements_year);
+    if (effective_report_name && effective_report_name !== "__root__") {
+      candidates.push(effective_report_name);
+      const yrMatch = effective_report_name.match(/\b(20\d{2})\b/);
+      if (yrMatch) candidates.push(yrMatch[1]);
+    }
+    let matchedYear = "";
+    for (const cand of candidates) {
+      const sub = import_node_path2.default.join(cfg.statements_dir, cand);
+      if (import_node_fs2.default.existsSync(sub) && import_node_fs2.default.statSync(sub).isDirectory()) {
+        effective_statements_dir = sub;
+        matchedYear = cand;
+        break;
+      }
+    }
+    if (!matchedYear && effective_statements_year !== "__root__" && available_statement_years.length > 0) {
+      const rootHasCsv = import_node_fs2.default.readdirSync(cfg.statements_dir).some((f) => f.toLowerCase().endsWith(".csv"));
+      if (!rootHasCsv) {
+        matchedYear = available_statement_years[0];
+        effective_statements_dir = import_node_path2.default.join(cfg.statements_dir, matchedYear);
+      }
+    }
+    effective_statements_year = matchedYear;
+  }
+  return {
+    available_reports,
+    available_statement_years,
+    effective_report_name,
+    effective_analyses_dir,
+    effective_statements_dir,
+    effective_statements_year
+  };
+}
 function resolveActiveDatasetPath(cfg) {
   if (!cfg.use_demo_data) {
-    if (cfg.analyses_dir) {
-      const processed = import_node_path2.default.join(cfg.analyses_dir, "audit_dataset.json");
+    const eff = resolveEffectiveDirs(cfg);
+    if (eff.effective_analyses_dir) {
+      const processed = import_node_path2.default.join(eff.effective_analyses_dir, "audit_dataset.json");
       if (import_node_fs2.default.existsSync(processed)) return { datasetPath: processed, isDemo: false };
+    }
+    if (cfg.analyses_dir) {
+      const rootProcessed = import_node_path2.default.join(cfg.analyses_dir, "audit_dataset.json");
+      if (import_node_fs2.default.existsSync(rootProcessed)) return { datasetPath: rootProcessed, isDemo: false };
     }
     if (cfg.custom_dataset_path && import_node_fs2.default.existsSync(cfg.custom_dataset_path)) {
       return { datasetPath: cfg.custom_dataset_path, isDemo: false };
@@ -22784,10 +22994,97 @@ function saveOverrides(ov) {
   import_node_fs2.default.mkdirSync(DATA_DIR, { recursive: true });
   import_node_fs2.default.writeFileSync(OVERRIDES_PATH, JSON.stringify(ov, null, 2), "utf8");
 }
+function getAnalysesOverridesPath(cfg) {
+  if (cfg.use_demo_data || !cfg.analyses_dir) return "";
+  const eff = resolveEffectiveDirs(cfg);
+  return eff.effective_analyses_dir ? import_node_path2.default.join(eff.effective_analyses_dir, "transaction_overrides.json") : "";
+}
+function loadAnalysesTxOverrides(cfg) {
+  const filePath = getAnalysesOverridesPath(cfg);
+  if (!filePath || !import_node_fs2.default.existsSync(filePath)) return {};
+  try {
+    const parsed = JSON.parse(import_node_fs2.default.readFileSync(filePath, "utf8"));
+    return parsed?.overrides && typeof parsed.overrides === "object" ? parsed.overrides : {};
+  } catch {
+    return {};
+  }
+}
+function saveAnalysesTxOverrides(cfg, overrides) {
+  const filePath = getAnalysesOverridesPath(cfg);
+  if (!filePath) return;
+  try {
+    import_node_fs2.default.mkdirSync(import_node_path2.default.dirname(filePath), { recursive: true });
+    import_node_fs2.default.writeFileSync(
+      filePath,
+      JSON.stringify({ schema_version: 1, updated_at: (/* @__PURE__ */ new Date()).toISOString(), overrides }, null, 2),
+      "utf8"
+    );
+  } catch (e) {
+    console.error("Failed to save analyses transaction_overrides.json:", e);
+  }
+}
+function syncRecordOverrideIntoDatasetFile(cfg, txId, legacyId, overrideData) {
+  if (cfg.use_demo_data || !cfg.analyses_dir) return;
+  const eff = resolveEffectiveDirs(cfg);
+  const dsPath = import_node_path2.default.join(eff.effective_analyses_dir || cfg.analyses_dir, "audit_dataset.json");
+  if (!import_node_fs2.default.existsSync(dsPath)) return;
+  try {
+    const raw = JSON.parse(import_node_fs2.default.readFileSync(dsPath, "utf8"));
+    if (!Array.isArray(raw.transactions)) return;
+    let changed = false;
+    const occCounts = /* @__PURE__ */ new Map();
+    for (const t of raw.transactions) {
+      let curId = t.id;
+      if (!curId || !curId.startsWith("TX-")) {
+        const occKey = `${t.source}|${t.account}|${t.date}|${Math.round((t.amount || 0) * 100)}|${(t.merchant || "").toUpperCase()}`;
+        const occ = (occCounts.get(occKey) || 0) + 1;
+        occCounts.set(occKey, occ);
+        const computed = computeStableTxId({
+          source: t.source,
+          account: t.account,
+          date: t.date,
+          amount: t.amount,
+          merchant: t.merchant,
+          refId: t.ref_id,
+          occurrence: occ
+        });
+        if (!t.legacy_id && t.id) t.legacy_id = t.id;
+        t.id = computed;
+        curId = computed;
+        changed = true;
+      }
+      if (curId === txId || legacyId && (t.legacy_id === legacyId || t.id === legacyId)) {
+        if (!overrideData) {
+          delete t.notes;
+          delete t.user_override;
+        } else {
+          if (overrideData.notes) t.notes = overrideData.notes;
+          else delete t.notes;
+          t.user_override = {
+            ...overrideData.tier ? { tier: overrideData.tier } : {},
+            ...overrideData.category ? { category: overrideData.category } : {},
+            ...overrideData.canonical_merchant ? { canonical_merchant: overrideData.canonical_merchant } : {},
+            ...overrideData.notes ? { notes: overrideData.notes } : {},
+            ...overrideData.trip_id ? { trip_id: overrideData.trip_id } : {},
+            source: overrideData.source || "manual",
+            updated_at: overrideData.updated_at
+          };
+        }
+        changed = true;
+      }
+    }
+    if (changed) {
+      import_node_fs2.default.writeFileSync(dsPath, JSON.stringify(raw, null, 2), "utf8");
+    }
+  } catch (e) {
+    console.error("Failed to sync localized override into audit_dataset.json:", e);
+  }
+}
 function buildLiveModel() {
   const cfg = loadWorkspaceConfig();
   const raw = loadRawDataset(cfg);
   const ov = loadOverrides(raw);
+  const analysesTxOv = loadAnalysesTxOverrides(cfg);
   const rules = ov.merchant_rules;
   const homeExclusions = [
     ...DEFAULT_ONLINE_EXCLUSIONS,
@@ -22795,7 +23092,25 @@ function buildLiveModel() {
   ];
   const homeZips = new Set(cfg.home_zips.map((z) => z.trim()).filter(Boolean));
   const tripMap = new Map(ov.trips.map((tr) => [tr.id, tr]));
+  const occCounts = /* @__PURE__ */ new Map();
   const effectiveTxns = raw.transactions.map((t) => {
+    let stableId = t.id;
+    let legacyId = t.legacy_id;
+    if (!stableId || !stableId.startsWith("TX-")) {
+      const occKey = `${t.source}|${t.account}|${t.date}|${Math.round((t.amount || 0) * 100)}|${(t.merchant || "").toUpperCase()}`;
+      const occ = (occCounts.get(occKey) || 0) + 1;
+      occCounts.set(occKey, occ);
+      if (t.id) legacyId = t.id;
+      stableId = computeStableTxId({
+        source: t.source,
+        account: t.account,
+        date: t.date,
+        amount: t.amount,
+        merchant: t.merchant,
+        refId: t.ref_id,
+        occurrence: occ
+      });
+    }
     const unmasked = t.unmasked_merchant || unmaskVendor(t.merchant).clean;
     let canonical = unmasked;
     let tier = t.tier;
@@ -22804,6 +23119,8 @@ function buildLiveModel() {
     let confidence = t.confidence || "high";
     let mapped_by_rule;
     let overridden = false;
+    let notes = t.notes || t.user_override?.notes || "";
+    let override_updated_at = t.user_override?.updated_at;
     const tags = new Set(t.tags ?? []);
     if (category.startsWith("Dining")) tags.add("dining");
     if (category === "Uncategorized \u2014 Needs LLM Review" || !category) {
@@ -22836,18 +23153,31 @@ function buildLiveModel() {
         break;
       }
     }
-    const txOv = ov.tx_overrides[t.id];
+    const original_category = category;
+    const txOv = analysesTxOv[stableId] || (legacyId ? analysesTxOv[legacyId] : void 0) || t.user_override || ov.tx_overrides[stableId] || (legacyId ? ov.tx_overrides[legacyId] : void 0);
     if (txOv) {
-      if (txOv.canonical_merchant) canonical = txOv.canonical_merchant;
-      if (txOv.tier) tier = txOv.tier;
+      if (txOv.canonical_merchant) {
+        canonical = txOv.canonical_merchant;
+        overridden = true;
+      }
+      if (txOv.tier) {
+        tier = txOv.tier;
+        overridden = true;
+      }
       if (txOv.category) {
         category = normalizeCategoryName(txOv.category);
         if (category.startsWith("Dining")) tags.add("dining");
         classification_source = txOv.source || "manual";
         confidence = "high";
         tags.delete("needs-llm-review");
+        overridden = true;
       }
-      overridden = true;
+      if (txOv.notes !== void 0) {
+        notes = txOv.notes;
+      }
+      if ("updated_at" in txOv && txOv.updated_at) {
+        override_updated_at = txOv.updated_at;
+      }
     }
     const base_tier = tier;
     const base_category = category;
@@ -22855,7 +23185,7 @@ function buildLiveModel() {
     let trip_name;
     let trip_match_reason;
     let reclassified_to_travel = false;
-    const manualTrip = ov.tx_trip_overrides[t.id];
+    const manualTrip = (txOv && "trip_id" in txOv ? txOv.trip_id : void 0) || ov.tx_trip_overrides[stableId] || (legacyId ? ov.tx_trip_overrides[legacyId] : void 0);
     if (manualTrip === "NONE") {
     } else if (manualTrip && tripMap.has(manualTrip)) {
       const tr = tripMap.get(manualTrip);
@@ -22946,11 +23276,14 @@ function buildLiveModel() {
     }
     return {
       ...t,
+      id: stableId,
+      ...legacyId ? { legacy_id: legacyId } : {},
       raw_merchant: t.merchant,
       unmasked_merchant: unmasked,
       canonical_merchant: canonical,
       base_tier,
       base_category,
+      original_category,
       tags: [...tags].sort(),
       classification_source,
       confidence,
@@ -22958,6 +23291,8 @@ function buildLiveModel() {
       category,
       mapped_by_rule,
       overridden,
+      ...notes ? { notes } : {},
+      ...override_updated_at ? { override_updated_at } : {},
       trip_id,
       trip_name,
       trip_match_reason,
@@ -23154,7 +23489,8 @@ function buildLiveModel() {
     return { ...r, match_mode: r.match_mode || "substring", match_count: matches, match_total: r2(total) };
   });
   const topRawMerchants = [...merchStats.values()].map((m) => ({ ...m, sources: [...m.sources] })).sort((a, b) => Math.abs(b.total) - Math.abs(a.total)).slice(0, 80);
-  const fileReports = !cfg.use_demo_data && cfg.analyses_dir ? loadReportsFromAnalysesDir(cfg.analyses_dir) : [];
+  const eff = resolveEffectiveDirs(cfg);
+  const fileReports = !cfg.use_demo_data && eff.effective_analyses_dir ? loadReportsFromAnalysesDir(eff.effective_analyses_dir) : [];
   const seenPaths = new Set(fileReports.map((r) => r.file_path).filter(Boolean));
   const seenTitles = new Set(fileReports.map((r) => r.title.trim().toLowerCase()));
   const mergedReports = [...fileReports];
@@ -23170,14 +23506,19 @@ function buildLiveModel() {
     });
   }
   const existingMetaReport = raw.meta?.report_path && import_node_fs2.default.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
-  const effectiveReportPath = existingMetaReport || fileReports[0]?.file_path || "";
+  const effectiveReportPath = fileReports[0]?.file_path || existingMetaReport || "";
   return {
     meta: {
       ...raw.meta || {},
       report_path: effectiveReportPath,
-      analyses_dir: cfg.analyses_dir || "",
+      analyses_dir: eff.effective_analyses_dir || cfg.analyses_dir || "",
+      active_report_name: eff.effective_report_name,
+      effective_statements_dir: eff.effective_statements_dir,
+      effective_statements_year: eff.effective_statements_year,
+      available_reports: eff.available_reports,
+      available_statement_years: eff.available_statement_years,
       file_reports_count: fileReports.length,
-      overrides_count: Object.keys(ov.tx_overrides).length,
+      overrides_count: effectiveTxns.filter((t) => t.overridden || Boolean(t.notes)).length,
       rules_count: rules.length,
       github_repo_url: GITHUB_REPO_URL,
       github_issues_url: GITHUB_ISSUES_URL
@@ -23206,7 +23547,7 @@ function filterTransactions(txns, opts) {
   if (opts.search && opts.search.trim()) {
     const q = opts.search.trim().toLowerCase();
     rows = rows.filter(
-      (t) => t.canonical_merchant.toLowerCase().includes(q) || t.raw_merchant.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.base_category.toLowerCase().includes(q) || t.trip_name && t.trip_name.toLowerCase().includes(q) || t.passenger && t.passenger.toLowerCase().includes(q) || t.tags.some((tg) => tg.includes(q)) || t.subcategory.toLowerCase().includes(q) || t.account.toLowerCase().includes(q) || t.date.includes(q)
+      (t) => t.id.toLowerCase().includes(q) || t.legacy_id && t.legacy_id.toLowerCase().includes(q) || t.canonical_merchant.toLowerCase().includes(q) || t.raw_merchant.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.base_category.toLowerCase().includes(q) || t.notes && t.notes.toLowerCase().includes(q) || t.trip_name && t.trip_name.toLowerCase().includes(q) || t.passenger && t.passenger.toLowerCase().includes(q) || t.tags.some((tg) => tg.includes(q)) || t.subcategory.toLowerCase().includes(q) || t.account.toLowerCase().includes(q) || t.date.includes(q)
     );
   }
   if (opts.tier && opts.tier !== "ALL") rows = rows.filter((t) => t.tier === opts.tier);
@@ -23220,7 +23561,9 @@ function filterTransactions(txns, opts) {
   }
   if (opts.tag && opts.tag !== "ALL") rows = rows.filter((t) => t.tags.includes(opts.tag));
   if (opts.classification_status && opts.classification_status !== "ALL") {
-    rows = rows.filter((t) => t.classification_source === opts.classification_status);
+    if (opts.classification_status === "edited") rows = rows.filter((t) => Boolean(t.overridden));
+    else if (opts.classification_status === "has_note") rows = rows.filter((t) => Boolean(t.notes && t.notes.trim()));
+    else rows = rows.filter((t) => t.classification_source === opts.classification_status);
   }
   if (opts.trip && opts.trip !== "ALL") {
     if (opts.trip === "ANY_TRIP") rows = rows.filter((t) => Boolean(t.trip_id));
@@ -23359,7 +23702,7 @@ function makeDashboardPayload(args = {}) {
 }
 var server = new McpServer({
   name: "household-finance",
-  version: "2.2.0"
+  version: "2.3.0"
 });
 server.registerResource(
   "Household Finance Workbench UI",
@@ -23424,7 +23767,7 @@ server.registerTool(
       flow: external_exports.enum(["ALL", "spend", "outflow", "inflow", "credit"]).optional(),
       trip: external_exports.string().optional(),
       tag: external_exports.string().optional(),
-      classification_status: external_exports.enum(["ALL", "rule", "deterministic", "llm", "manual", "unmapped"]).optional(),
+      classification_status: external_exports.enum(["ALL", "rule", "deterministic", "llm", "manual", "unmapped", "edited", "has_note"]).optional(),
       min_amount: external_exports.number().optional(),
       max_amount: external_exports.number().optional(),
       sort: external_exports.enum([
@@ -23503,37 +23846,62 @@ server.registerTool(
 server.registerTool(
   "recategorize_transaction",
   {
-    title: "Recategorize Purchase",
-    description: "Persistently recategorize a transaction (and optionally create a substring/regex merchant mapping rule or override its Trip tag). Automatically recomputes all dashboard totals.",
+    title: "Recategorize Specific Expense & Add Notes",
+    description: "Persistently recategorize a specific expense by its unique transaction ID (TX-...), add/update localized notes, override its merchant display name or Trip tag, or reset its override (reset=true). Localized overrides & notes are saved directly in analyses_dir/transaction_overrides.json and synced onto the processed record in audit_dataset.json so they survive every statement reprocess.",
     inputSchema: {
-      tx_id: external_exports.string().describe("Transaction ID (e.g. T0042)"),
-      category: external_exports.string().describe("New category name"),
+      tx_id: external_exports.string().describe("Unique transaction ID (e.g. TX-8f4a21c90b1e)"),
+      category: external_exports.string().optional().describe("New category name for this specific expense"),
       tier: external_exports.string().optional(),
-      canonical_merchant: external_exports.string().optional(),
-      apply_to_merchant: external_exports.boolean().optional(),
+      canonical_merchant: external_exports.string().optional().describe("Optional localized merchant label for this specific expense"),
+      notes: external_exports.string().optional().describe("Localized note for this specific expense (e.g. 'Work reimbursable', 'Birthday gift', 'Amazon order item details')"),
+      apply_to_merchant: external_exports.boolean().optional().describe("Default false (localized to this single expense). Set true to also create a reusable Merchant Rule."),
       match_mode: external_exports.enum(["substring", "regex"]).optional(),
       trip_id: external_exports.string().optional().describe("'AUTO', 'NONE', or a Trip ID"),
-      source: external_exports.enum(["manual", "llm"]).optional()
+      source: external_exports.enum(["manual", "llm"]).optional(),
+      reset: external_exports.boolean().optional().describe("Set true to clear localized category/merchant/note/trip overrides for this expense")
     },
     _meta: { ui: { visibility: ["model", "app"] } }
   },
   async (args) => {
     const m = buildLiveModel();
-    const target = m.transactions.find((t) => t.id === args.tx_id);
+    const target = m.transactions.find((t) => t.id === args.tx_id || t.legacy_id === args.tx_id);
     if (!target) return { content: [{ type: "text", text: `Transaction ${args.tx_id} not found.` }], isError: true };
-    let chosenTier = args.tier || target.base_tier;
-    if (!args.tier) {
-      const existing = m.transactions.find((t) => t.base_category === args.category);
-      if (existing) chosenTier = existing.base_tier;
-    }
+    const txId = target.id;
     const cfg = loadWorkspaceConfig();
     const raw = loadRawDataset(cfg);
     const ov = loadOverrides(raw);
-    if (args.trip_id !== void 0) {
-      if (args.trip_id === "AUTO" || args.trip_id === "") delete ov.tx_trip_overrides[args.tx_id];
-      else ov.tx_trip_overrides[args.tx_id] = args.trip_id;
+    const analysesTxOv = loadAnalysesTxOverrides(cfg);
+    if (args.reset) {
+      delete ov.tx_overrides[txId];
+      if (target.legacy_id) delete ov.tx_overrides[target.legacy_id];
+      delete ov.tx_trip_overrides[txId];
+      if (target.legacy_id) delete ov.tx_trip_overrides[target.legacy_id];
+      delete analysesTxOv[txId];
+      if (target.legacy_id) delete analysesTxOv[target.legacy_id];
+      saveOverrides(ov);
+      saveAnalysesTxOverrides(cfg, analysesTxOv);
+      syncRecordOverrideIntoDatasetFile(cfg, txId, target.legacy_id, null);
+      const updated2 = makeDashboardPayload();
+      return {
+        content: [{ type: "text", text: `Reset localized overrides & notes for ${txId} (${target.raw_merchant}) back to automatic classification.` }],
+        structuredContent: { ok: true, tx_id: txId, dashboard: updated2 }
+      };
     }
-    if (args.apply_to_merchant) {
+    const normalizedCat = args.category ? normalizeCategoryName(args.category) : void 0;
+    let chosenTier = args.tier || target.base_tier;
+    if (!args.tier && normalizedCat) {
+      const existing = m.transactions.find((t) => t.base_category === normalizedCat);
+      if (existing) chosenTier = existing.base_tier;
+    }
+    if (args.trip_id !== void 0) {
+      if (args.trip_id === "AUTO" || args.trip_id === "") {
+        delete ov.tx_trip_overrides[txId];
+        if (target.legacy_id) delete ov.tx_trip_overrides[target.legacy_id];
+      } else {
+        ov.tx_trip_overrides[txId] = args.trip_id;
+      }
+    }
+    if (args.apply_to_merchant && normalizedCat) {
       const pat = target.raw_merchant.trim();
       const idx = ov.merchant_rules.findIndex((r) => r.pattern.toUpperCase() === pat.toUpperCase());
       const rule = {
@@ -23542,26 +23910,81 @@ server.registerTool(
         match_mode: args.match_mode || "substring",
         canonical_name: args.canonical_merchant || target.canonical_merchant,
         tier: chosenTier,
-        category: args.category,
-        notes: "Created from inline recategorization",
+        category: normalizedCat,
+        notes: args.notes || "Created from inline recategorization",
         updated_at: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)
       };
       if (idx >= 0) ov.merchant_rules[idx] = rule;
       else ov.merchant_rules.unshift(rule);
-    } else if (args.category !== target.category || args.canonical_merchant && args.canonical_merchant !== target.canonical_merchant || args.tier && args.tier !== target.base_tier) {
-      ov.tx_overrides[args.tx_id] = {
-        ...ov.tx_overrides[args.tx_id],
-        tier: chosenTier,
-        category: args.category,
-        canonical_merchant: args.canonical_merchant || ov.tx_overrides[args.tx_id]?.canonical_merchant,
-        source: args.source || "manual"
-      };
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    const prevLocal = analysesTxOv[txId] || ov.tx_overrides[txId] || {};
+    const nextLocal = {
+      tx_id: txId,
+      ...prevLocal.tier ? { tier: prevLocal.tier } : {},
+      ...prevLocal.category ? { category: prevLocal.category } : {},
+      ...prevLocal.canonical_merchant ? { canonical_merchant: prevLocal.canonical_merchant } : {},
+      ...prevLocal.notes ? { notes: prevLocal.notes } : {},
+      ..."trip_id" in prevLocal && prevLocal.trip_id ? { trip_id: prevLocal.trip_id } : {},
+      source: args.source || prevLocal.source || "manual",
+      updated_at: nowIso
+    };
+    let hasLocalizedChange = false;
+    if (!args.apply_to_merchant) {
+      if (normalizedCat && normalizedCat !== target.category) {
+        nextLocal.category = normalizedCat;
+        nextLocal.tier = chosenTier;
+        hasLocalizedChange = true;
+      } else if (args.tier && args.tier !== target.base_tier) {
+        nextLocal.tier = chosenTier;
+        hasLocalizedChange = true;
+      }
+      if (args.canonical_merchant && args.canonical_merchant.trim() && args.canonical_merchant.trim() !== target.canonical_merchant) {
+        nextLocal.canonical_merchant = args.canonical_merchant.trim();
+        hasLocalizedChange = true;
+      }
+    }
+    if (args.notes !== void 0) {
+      const trimmedNote = args.notes.trim();
+      if (trimmedNote) nextLocal.notes = trimmedNote;
+      else delete nextLocal.notes;
+      hasLocalizedChange = true;
+    }
+    if (args.trip_id !== void 0) {
+      if (args.trip_id === "AUTO" || args.trip_id === "") delete nextLocal.trip_id;
+      else nextLocal.trip_id = args.trip_id;
+      hasLocalizedChange = true;
+    }
+    if (hasLocalizedChange) {
+      const isEmpty = !nextLocal.category && !nextLocal.tier && !nextLocal.canonical_merchant && !nextLocal.notes && !nextLocal.trip_id;
+      if (isEmpty) {
+        delete ov.tx_overrides[txId];
+        delete analysesTxOv[txId];
+        syncRecordOverrideIntoDatasetFile(cfg, txId, target.legacy_id, null);
+      } else {
+        ov.tx_overrides[txId] = {
+          tier: nextLocal.tier,
+          category: nextLocal.category,
+          canonical_merchant: nextLocal.canonical_merchant,
+          notes: nextLocal.notes,
+          source: nextLocal.source
+        };
+        analysesTxOv[txId] = nextLocal;
+        syncRecordOverrideIntoDatasetFile(cfg, txId, target.legacy_id, nextLocal);
+      }
     }
     saveOverrides(ov);
+    saveAnalysesTxOverrides(cfg, analysesTxOv);
     const updated = makeDashboardPayload();
+    const notePreview = nextLocal.notes ? ` \u2022 Note: "${nextLocal.notes}"` : "";
     return {
-      content: [{ type: "text", text: `Updated ${args.apply_to_merchant ? `all "${target.raw_merchant}" purchases` : args.tx_id} \u2192 [${chosenTier}] ${args.category}.` }],
-      structuredContent: { ok: true, dashboard: updated }
+      content: [
+        {
+          type: "text",
+          text: `Updated ${args.apply_to_merchant ? `all "${target.raw_merchant}" purchases` : `${txId} (${target.canonical_merchant})`} \u2192 [${chosenTier}] ${normalizedCat || target.category}${notePreview}.`
+        }
+      ],
+      structuredContent: { ok: true, tx_id: txId, override: nextLocal, dashboard: updated }
     };
   }
 );
@@ -23826,8 +24249,10 @@ server.registerTool(
     inputSchema: {
       action: external_exports.enum(["configure", "reprocess", "save_report"]).default("configure"),
       // configure fields
-      statements_dir: external_exports.string().optional().describe("Absolute path to folder containing bank & credit card CSV statements"),
-      analyses_dir: external_exports.string().optional().describe("Absolute path to folder where processed datasets & audit reports are stored"),
+      statements_dir: external_exports.string().optional().describe("Absolute path to Statements root folder (supports per-year subdirectories like 2025/, 2026/, or flat CSVs)"),
+      analyses_dir: external_exports.string().optional().describe("Absolute path to Analyses root folder (each named/annual report lives in its own subdirectory, e.g. Analyses/2026/)"),
+      active_report_name: external_exports.string().optional().describe("Named/annual report subdirectory under analyses_dir (e.g. '2026', '2025', '2026-Annual-Audit', or '__root__')"),
+      statements_year: external_exports.string().optional().describe("Optional year subdirectory under statements_dir (e.g. '2026', '2025', or '__root__')"),
       custom_dataset_path: external_exports.string().optional().describe("Optional path to an existing audit_dataset.json"),
       home_city_keywords: external_exports.array(external_exports.string()).optional().describe("Home city/state keywords excluded from Travel Intelligence date-window matching"),
       home_zips: external_exports.array(external_exports.string()).optional().describe("Home ZIP codes excluded from Travel Uber matching"),
@@ -23858,9 +24283,11 @@ server.registerTool(
       const createdAt = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
       let savedFile = "";
       let relName = "";
-      if (cfg.analyses_dir) {
+      const eff2 = resolveEffectiveDirs(cfg);
+      const targetAnalDir = eff2.effective_analyses_dir || cfg.analyses_dir;
+      if (targetAnalDir) {
         try {
-          const rptDir = import_node_path2.default.join(cfg.analyses_dir, "reports");
+          const rptDir = import_node_path2.default.join(targetAnalDir, "reports");
           import_node_fs2.default.mkdirSync(rptDir, { recursive: true });
           const safeName = title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60) || "report";
           savedFile = import_node_path2.default.join(rptDir, `${createdAt}_${safeName}.md`);
@@ -23899,6 +24326,14 @@ ${markdown}
     if (args.action === "configure") {
       if (args.statements_dir !== void 0) cfg.statements_dir = args.statements_dir.trim();
       if (args.analyses_dir !== void 0) cfg.analyses_dir = args.analyses_dir.trim();
+      if (args.active_report_name !== void 0) {
+        const rn = args.active_report_name.trim();
+        cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
+      }
+      if (args.statements_year !== void 0) {
+        const sy = args.statements_year.trim();
+        cfg.statements_year = sy === "__root__" ? "__root__" : sanitizeReportName(sy);
+      }
       if (args.custom_dataset_path !== void 0) cfg.custom_dataset_path = args.custom_dataset_path.trim() || void 0;
       if (args.home_city_keywords !== void 0) cfg.home_city_keywords = args.home_city_keywords;
       if (args.home_zips !== void 0) cfg.home_zips = args.home_zips;
@@ -23907,30 +24342,41 @@ ${markdown}
       if (args.gdrive_backup_folder !== void 0) cfg.gdrive_backup_folder = args.gdrive_backup_folder.trim() || "Household Finance Backups";
       if (args.use_demo_data !== void 0) cfg.use_demo_data = args.use_demo_data;
       saveWorkspaceConfig(cfg);
-      const updated = makeDashboardPayload({ tab: "setup" });
+      const eff2 = resolveEffectiveDirs(cfg);
+      const updated = makeDashboardPayload({ tab: args.active_report_name !== void 0 && args.statements_dir === void 0 ? "overview" : "setup" });
       return {
         content: [
           {
             type: "text",
-            text: `Saved workspace settings: statements_dir="${cfg.statements_dir || "(unset)"}", analyses_dir="${cfg.analyses_dir || "(unset)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`
+            text: `Saved workspace settings: report="${eff2.effective_report_name || "(root)"}", statements="${eff2.effective_statements_dir || "(unset)"}", analyses="${eff2.effective_analyses_dir || "(unset)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`
           }
         ],
-        structuredContent: { ok: true, workspace: cfg, dashboard: updated }
+        structuredContent: { ok: true, workspace: cfg, resolved: eff2, dashboard: updated }
       };
     }
-    const stmtDir = (args.statements_dir || cfg.statements_dir || "").trim();
-    const analDir = (args.analyses_dir || cfg.analyses_dir || DATA_DIR).trim();
+    if (args.statements_dir !== void 0) cfg.statements_dir = args.statements_dir.trim();
+    if (args.analyses_dir !== void 0) cfg.analyses_dir = args.analyses_dir.trim();
+    if (args.active_report_name !== void 0) {
+      const rn = args.active_report_name.trim();
+      cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
+    }
+    if (args.statements_year !== void 0) {
+      const sy = args.statements_year.trim();
+      cfg.statements_year = sy === "__root__" ? "__root__" : sanitizeReportName(sy);
+    }
+    cfg.use_demo_data = false;
+    const eff = resolveEffectiveDirs(cfg);
+    const stmtDir = eff.effective_statements_dir || cfg.statements_dir || "";
+    const analDir = eff.effective_analyses_dir || cfg.analyses_dir || DATA_DIR;
+    const reportLabel = eff.effective_report_name && eff.effective_report_name !== "__root__" ? eff.effective_report_name : "";
     if (!stmtDir) {
       return {
-        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir and analyses_dir first in the Setup tab." }],
+        content: [{ type: "text", text: "Statements Folder (statements_dir) is not set yet. Configure statements_dir, analyses_dir, and optional Report Name / Year first in the Setup tab." }],
         isError: true
       };
     }
     try {
-      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords);
-      cfg.statements_dir = stmtDir;
-      cfg.analyses_dir = analDir;
-      cfg.use_demo_data = false;
+      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel);
       cfg.last_reprocessed_at = (/* @__PURE__ */ new Date()).toISOString();
       cfg.last_reprocess_files = result.files_processed;
       saveWorkspaceConfig(cfg);
@@ -23945,13 +24391,13 @@ ${markdown}
           {
             type: "text",
             text: [
-              `Reprocessed ${result.files_processed.length} CSV file(s) from "${stmtDir}" \u2192 "${analDir}".`,
+              `Reprocessed ${result.files_processed.length} CSV file(s) from "${stmtDir}" \u2192 "${analDir}"${reportLabel ? ` (Report: ${reportLabel})` : ""}.`,
               `- Transactions: ${result.total_transactions} (${result.deterministic_count} deterministic, ${updated.classification_stats.rule_count} matched by rules, ${updated.classification_stats.unmapped_count} unmapped ready for Gemini LLM review).`,
               `- Auto-detected: ${result.subscriptions_detected} subscriptions, ${result.trips_detected} trips.`
             ].join("\n")
           }
         ],
-        structuredContent: { ok: true, reprocess: { ...result, dataset: void 0 }, dashboard: updated }
+        structuredContent: { ok: true, report_name: reportLabel, reprocess: { ...result, dataset: void 0 }, dashboard: updated }
       };
     } catch (err) {
       return {

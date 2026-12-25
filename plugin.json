@@ -1,7 +1,7 @@
 {
   "name": "household-finance",
   "displayName": "Household Finance Workbench",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Local-first personal & household finance workbench for Antigravity: deterministic CSV statement ingestion, hybrid LLM categorization, Travel Intelligence, subscription cancellation workflows, merchant mapping, Gmail receipt lookup, and optional Google Drive backup.",
   "author": {
     "name": "Anuj Jamwal",
