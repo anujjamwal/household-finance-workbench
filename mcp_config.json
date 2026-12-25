@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "household_finance": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/dist/server.cjs",
+        "--html=${PLUGIN_ROOT}/dist/app.html",
+        "--demo_data=${PLUGIN_ROOT}/data/demo_dataset.json",
+        "--data_dir=${PLUGIN_DATA}"
+      ]
+    }
+  }
+}

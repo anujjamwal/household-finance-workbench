@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+*.log
+*.csv
+!data/sample_statements/*.csv
+user_overrides.json
+workspace_config.json
+audit_dataset.json
+*.local.json
+dist/standalone_dashboard.html

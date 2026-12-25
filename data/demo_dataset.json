@@ -1,0 +1,2661 @@
+{
+  "meta": {
+    "household": "Demo Household (Sample Data \u2014 Configure Your Folders in Setup)",
+    "period": "Jan 1 \u2013 Jun 30, 2026 (Synthetic Demo)",
+    "generated": "2026-06-30",
+    "verified_checks": "Synthetic Demo Mode",
+    "itemized_coverage_pct": 100.0,
+    "report_path": "",
+    "is_demo": true
+  },
+  "kpis": {
+    "external_inflows": 93600.0,
+    "total_economic_outflow": 58599.24,
+    "core_living": 50149.24,
+    "core_living_normalized": 50149.24,
+    "home_build_capital": 0,
+    "business_llc": 0,
+    "taxes_remittances_wealth": 8450.0,
+    "other_cards_unitemized": 0,
+    "hsbc_close_bal": 18500.0,
+    "due_next_21_days": 5800.0,
+    "travel_total": 2437.0
+  },
+  "tiers": [],
+  "monthly": [
+    {
+      "ym": "2026-01",
+      "label": "Jan '26",
+      "payroll": 15600.0,
+      "equity": 0,
+      "other_in": 0,
+      "net_sav": 0,
+      "fixed_bank": 5800.0,
+      "amex": 3720.29,
+      "apple": 44.8,
+      "hsbc_cc": 0
+    },
+    {
+      "ym": "2026-02",
+      "label": "Feb '26",
+      "payroll": 15600.0,
+      "equity": 0,
+      "other_in": 0,
+      "net_sav": 0,
+      "fixed_bank": 5800.0,
+      "amex": 1732.29,
+      "apple": 44.8,
+      "hsbc_cc": 0
+    },
+    {
+      "ym": "2026-03",
+      "label": "Mar '26",
+      "payroll": 15600.0,
+      "equity": 0,
+      "other_in": 0,
+      "net_sav": 0,
+      "fixed_bank": 5800.0,
+      "amex": 2394.79,
+      "apple": 44.8,
+      "hsbc_cc": 0
+    },
+    {
+      "ym": "2026-04",
+      "label": "Apr '26",
+      "payroll": 15600.0,
+      "equity": 0,
+      "other_in": 0,
+      "net_sav": 0,
+      "fixed_bank": 14670.0,
+      "amex": 1694.79,
+      "apple": 44.8,
+      "hsbc_cc": 0
+    },
+    {
+      "ym": "2026-05",
+      "label": "May '26",
+      "payroll": 15600.0,
+      "equity": 0,
+      "other_in": 0,
+      "net_sav": 0,
+      "fixed_bank": 5800.0,
+      "amex": 3535.19,
+      "apple": 187.6,
+      "hsbc_cc": 0
+    },
+    {
+      "ym": "2026-06",
+      "label": "Jun '26",
+      "payroll": 15600.0,
+      "equity": 0,
+      "other_in": 0,
+      "net_sav": 0,
+      "fixed_bank": 5800.0,
+      "amex": 1440.29,
+      "apple": 44.8,
+      "hsbc_cc": 0
+    }
+  ],
+  "subscriptions": [
+    {
+      "name": "Public Storage Seattle",
+      "card": "AMEX Card",
+      "freq": "Monthly",
+      "actual_2026": 1020.0,
+      "run_rate_2027": 2340.0,
+      "net_2027": 2340.0,
+      "status": "cut",
+      "flag": "Price Hiked +34% ($145\u2192$195/mo)",
+      "action": "Empty unit and cancel before 1st of month",
+      "savings": 2340.0,
+      "category": "Storage"
+    },
+    {
+      "name": "Netflix",
+      "card": "AMEX Card",
+      "freq": "Monthly",
+      "actual_2026": 122.94,
+      "run_rate_2027": 275.88,
+      "net_2027": 275.88,
+      "status": "audit",
+      "flag": "Price Hiked +28% ($17.99\u2192$22.99/mo)",
+      "action": "Downgrade or rotate",
+      "savings": 120.0,
+      "category": "Streaming"
+    },
+    {
+      "name": "Audible Premium Plus",
+      "card": "AMEX Card",
+      "freq": "Monthly",
+      "actual_2026": 89.7,
+      "run_rate_2027": 179.4,
+      "net_2027": 179.4,
+      "status": "cut",
+      "flag": "Unused credits accumulating",
+      "action": "Pause 90 days and spend credits before cancelling",
+      "savings": 179.4,
+      "category": "Media"
+    },
+    {
+      "name": "Anthropic Claude Pro",
+      "card": "Apple Card",
+      "freq": "Monthly",
+      "actual_2026": 120.0,
+      "run_rate_2027": 240.0,
+      "net_2027": 240.0,
+      "status": "keep",
+      "flag": "Active daily AI tool",
+      "action": "Keep",
+      "savings": 0,
+      "category": "AI & Dev"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "D-A1",
+      "severity": "high",
+      "deadline": "Setup",
+      "title": "Running in Demo Mode \u2014 Point to Your Own Statements Folder",
+      "amount": 0,
+      "detail": "Open the \u2699 Setup & Data tab to enter your Statements Folder and Analyses Folder, connect Gmail/Drive, and click Reprocess Statements."
+    },
+    {
+      "id": "D-A2",
+      "severity": "high",
+      "deadline": "Review Queue",
+      "title": "4 Unmapped Transactions Ready for Gemini Classification",
+      "amount": 827.0,
+      "detail": "PayPal, Square, Check #4102, and Shopify merchants are queued for Stage 2 LLM review."
+    }
+  ],
+  "levers": [
+    {
+      "id": "L1",
+      "group": "Subscriptions",
+      "name": "Cancel Public Storage ($195/mo)",
+      "min": 2340,
+      "max": 2340,
+      "default_on": true
+    },
+    {
+      "id": "L2",
+      "group": "Subscriptions",
+      "name": "Pause Audible & Rotate Netflix",
+      "min": 250,
+      "max": 350,
+      "default_on": true
+    },
+    {
+      "id": "L3",
+      "group": "Food",
+      "name": "Shift Food Delivery to Pickup",
+      "min": 400,
+      "max": 600,
+      "default_on": false
+    }
+  ],
+  "amex_perks": [],
+  "amazon": null,
+  "detected_trips": [
+    {
+      "id": "TRIP-01",
+      "name": "Vancouver, BC Weekend",
+      "destination": "Vancouver, Canada",
+      "start_date": "2026-03-20",
+      "end_date": "2026-03-22",
+      "location_keywords": [
+        "VANCOUVER"
+      ],
+      "booking_keywords": [
+        "BOOKING.COM VANCOUVER"
+      ],
+      "match_date_window": true,
+      "notes": "Sample international weekend trip"
+    },
+    {
+      "id": "TRIP-02",
+      "name": "Denver & Rocky Mountains",
+      "destination": "Denver & Estes Park, CO",
+      "start_date": "2026-05-22",
+      "end_date": "2026-05-26",
+      "location_keywords": [
+        "DENVER CO",
+        "ESTES PARK CO"
+      ],
+      "booking_keywords": [
+        "ALASKA AIRLINES",
+        "AIRBNB * HM94KLP"
+      ],
+      "match_date_window": true,
+      "notes": "Sample domestic flight + Airbnb + airport Uber"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "D0001",
+      "date": "2026-01-01",
+      "ym": "2026-01",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Alex",
+      "merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 9200.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0002",
+      "date": "2026-01-15",
+      "ym": "2026-01",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Maya",
+      "merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 6400.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0003",
+      "date": "2026-01-02",
+      "ym": "2026-01",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG19X7A",
+      "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG19X7A",
+      "tier": "1. Core Household Living",
+      "category": "Housing \u2014 Mortgage, Rent & HOA",
+      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
+      "amount": 3850.0,
+      "flow": "outflow",
+      "tags": [
+        "housing-mortgage"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0004",
+      "date": "2026-01-03",
+      "ym": "2026-01",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "unmasked_merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "tier": "1. Core Household Living",
+      "category": "Childcare & Kids Activities",
+      "subcategory": "Childcare & Kids Activities",
+      "amount": 1950.0,
+      "flow": "outflow",
+      "tags": [
+        "kids"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0005",
+      "date": "2026-01-05",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "SEATTLE CITY LIGHT UTILITY",
+      "unmasked_merchant": "SEATTLE CITY LIGHT UTILITY",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 168.4,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0006",
+      "date": "2026-01-06",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "NETFLIX.COM LOS GATOS CA",
+      "unmasked_merchant": "NETFLIX.COM LOS GATOS CA",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 17.99,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0007",
+      "date": "2026-01-08",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "unmasked_merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 14.95,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0008",
+      "date": "2026-01-10",
+      "ym": "2026-01",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Anthropic Claude Pro",
+      "unmasked_merchant": "Anthropic Claude Pro",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 20.0,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0009",
+      "date": "2026-01-11",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "PUBLIC STORAGE SEATTLE WA",
+      "unmasked_merchant": "PUBLIC STORAGE SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 145.0,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0010",
+      "date": "2026-01-07",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "WHOLEFDS BELLEVUE WA",
+      "unmasked_merchant": "WHOLEFDS BELLEVUE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 250.5,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0011",
+      "date": "2026-01-18",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "unmasked_merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 169.2,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0012",
+      "date": "2026-01-09",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
+      "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 122.4,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "unmasked-processor"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0013",
+      "date": "2026-01-14",
+      "ym": "2026-01",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Blue Bottle Coffee Seattle",
+      "unmasked_merchant": "Blue Bottle Coffee Seattle",
+      "tier": "1. Core Household Living",
+      "category": "Coffee, Cafes & Bakeries",
+      "subcategory": "Coffee, Cafes & Bakeries",
+      "amount": 24.8,
+      "flow": "outflow",
+      "tags": [
+        "cafe-bakery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0014",
+      "date": "2026-01-20",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "tier": "1. Core Household Living",
+      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "subcategory": "Food Delivery (Grubhub & Uber Eats)",
+      "amount": 62.35,
+      "flow": "outflow",
+      "tags": [
+        "food-delivery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0015",
+      "date": "2026-01-12",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER",
+      "unmasked_merchant": "UBER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 28.4,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "uber_zip": "98101"
+    },
+    {
+      "id": "D0016",
+      "date": "2026-01-16",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SHELL OIL SEATTLE WA",
+      "unmasked_merchant": "SHELL OIL SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "amount": 64.1,
+      "flow": "outflow",
+      "tags": [
+        "auto-gas"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0017",
+      "date": "2026-01-21",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "unmasked_merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "tier": "1. Core Household Living",
+      "category": "Retail, Amazon & Personal Care",
+      "subcategory": "Retail, Amazon & Personal Care",
+      "amount": 197.0,
+      "flow": "outflow",
+      "tags": [
+        "retail-amazon"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0018",
+      "date": "2026-02-01",
+      "ym": "2026-02",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Alex",
+      "merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 9200.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0019",
+      "date": "2026-02-15",
+      "ym": "2026-02",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Maya",
+      "merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 6400.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0020",
+      "date": "2026-02-02",
+      "ym": "2026-02",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG29X7A",
+      "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG29X7A",
+      "tier": "1. Core Household Living",
+      "category": "Housing \u2014 Mortgage, Rent & HOA",
+      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
+      "amount": 3850.0,
+      "flow": "outflow",
+      "tags": [
+        "housing-mortgage"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0021",
+      "date": "2026-02-03",
+      "ym": "2026-02",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "unmasked_merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "tier": "1. Core Household Living",
+      "category": "Childcare & Kids Activities",
+      "subcategory": "Childcare & Kids Activities",
+      "amount": 1950.0,
+      "flow": "outflow",
+      "tags": [
+        "kids"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0022",
+      "date": "2026-02-05",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "SEATTLE CITY LIGHT UTILITY",
+      "unmasked_merchant": "SEATTLE CITY LIGHT UTILITY",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 168.4,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0023",
+      "date": "2026-02-06",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "NETFLIX.COM LOS GATOS CA",
+      "unmasked_merchant": "NETFLIX.COM LOS GATOS CA",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 17.99,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0024",
+      "date": "2026-02-08",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "unmasked_merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 14.95,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0025",
+      "date": "2026-02-10",
+      "ym": "2026-02",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Anthropic Claude Pro",
+      "unmasked_merchant": "Anthropic Claude Pro",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 20.0,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0026",
+      "date": "2026-02-11",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "PUBLIC STORAGE SEATTLE WA",
+      "unmasked_merchant": "PUBLIC STORAGE SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 145.0,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0027",
+      "date": "2026-02-07",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "WHOLEFDS BELLEVUE WA",
+      "unmasked_merchant": "WHOLEFDS BELLEVUE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 258.5,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0028",
+      "date": "2026-02-18",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "unmasked_merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 174.2,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0029",
+      "date": "2026-02-09",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
+      "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 126.4,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "unmasked-processor"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0030",
+      "date": "2026-02-14",
+      "ym": "2026-02",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Blue Bottle Coffee Seattle",
+      "unmasked_merchant": "Blue Bottle Coffee Seattle",
+      "tier": "1. Core Household Living",
+      "category": "Coffee, Cafes & Bakeries",
+      "subcategory": "Coffee, Cafes & Bakeries",
+      "amount": 24.8,
+      "flow": "outflow",
+      "tags": [
+        "cafe-bakery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0031",
+      "date": "2026-02-20",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "tier": "1. Core Household Living",
+      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "subcategory": "Food Delivery (Grubhub & Uber Eats)",
+      "amount": 62.35,
+      "flow": "outflow",
+      "tags": [
+        "food-delivery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0032",
+      "date": "2026-02-12",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER",
+      "unmasked_merchant": "UBER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 28.4,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "uber_zip": "98101"
+    },
+    {
+      "id": "D0033",
+      "date": "2026-02-16",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SHELL OIL SEATTLE WA",
+      "unmasked_merchant": "SHELL OIL SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "amount": 64.1,
+      "flow": "outflow",
+      "tags": [
+        "auto-gas"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0034",
+      "date": "2026-02-21",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "unmasked_merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "tier": "1. Core Household Living",
+      "category": "Retail, Amazon & Personal Care",
+      "subcategory": "Retail, Amazon & Personal Care",
+      "amount": 209.0,
+      "flow": "outflow",
+      "tags": [
+        "retail-amazon"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0035",
+      "date": "2026-03-01",
+      "ym": "2026-03",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Alex",
+      "merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 9200.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0036",
+      "date": "2026-03-15",
+      "ym": "2026-03",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Maya",
+      "merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 6400.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0037",
+      "date": "2026-03-02",
+      "ym": "2026-03",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG39X7A",
+      "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG39X7A",
+      "tier": "1. Core Household Living",
+      "category": "Housing \u2014 Mortgage, Rent & HOA",
+      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
+      "amount": 3850.0,
+      "flow": "outflow",
+      "tags": [
+        "housing-mortgage"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0038",
+      "date": "2026-03-03",
+      "ym": "2026-03",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "unmasked_merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "tier": "1. Core Household Living",
+      "category": "Childcare & Kids Activities",
+      "subcategory": "Childcare & Kids Activities",
+      "amount": 1950.0,
+      "flow": "outflow",
+      "tags": [
+        "kids"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0039",
+      "date": "2026-03-05",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "SEATTLE CITY LIGHT UTILITY",
+      "unmasked_merchant": "SEATTLE CITY LIGHT UTILITY",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 168.4,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0040",
+      "date": "2026-03-06",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "NETFLIX.COM LOS GATOS CA",
+      "unmasked_merchant": "NETFLIX.COM LOS GATOS CA",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 17.99,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0041",
+      "date": "2026-03-08",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "unmasked_merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 14.95,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0042",
+      "date": "2026-03-10",
+      "ym": "2026-03",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Anthropic Claude Pro",
+      "unmasked_merchant": "Anthropic Claude Pro",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 20.0,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0043",
+      "date": "2026-03-11",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "PUBLIC STORAGE SEATTLE WA",
+      "unmasked_merchant": "PUBLIC STORAGE SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 145.0,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0044",
+      "date": "2026-03-07",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "WHOLEFDS BELLEVUE WA",
+      "unmasked_merchant": "WHOLEFDS BELLEVUE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 266.5,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0045",
+      "date": "2026-03-18",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "unmasked_merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 179.2,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0046",
+      "date": "2026-03-09",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
+      "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 130.4,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "unmasked-processor"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0047",
+      "date": "2026-03-14",
+      "ym": "2026-03",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Blue Bottle Coffee Seattle",
+      "unmasked_merchant": "Blue Bottle Coffee Seattle",
+      "tier": "1. Core Household Living",
+      "category": "Coffee, Cafes & Bakeries",
+      "subcategory": "Coffee, Cafes & Bakeries",
+      "amount": 24.8,
+      "flow": "outflow",
+      "tags": [
+        "cafe-bakery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0048",
+      "date": "2026-03-20",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "tier": "1. Core Household Living",
+      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "subcategory": "Food Delivery (Grubhub & Uber Eats)",
+      "amount": 62.35,
+      "flow": "outflow",
+      "tags": [
+        "food-delivery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0049",
+      "date": "2026-03-12",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER",
+      "unmasked_merchant": "UBER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 28.4,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "uber_zip": "98101"
+    },
+    {
+      "id": "D0050",
+      "date": "2026-03-16",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SHELL OIL SEATTLE WA",
+      "unmasked_merchant": "SHELL OIL SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "amount": 64.1,
+      "flow": "outflow",
+      "tags": [
+        "auto-gas"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0051",
+      "date": "2026-03-21",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "unmasked_merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "tier": "1. Core Household Living",
+      "category": "Retail, Amazon & Personal Care",
+      "subcategory": "Retail, Amazon & Personal Care",
+      "amount": 221.0,
+      "flow": "outflow",
+      "tags": [
+        "retail-amazon"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0052",
+      "date": "2026-04-01",
+      "ym": "2026-04",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Alex",
+      "merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 9200.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0053",
+      "date": "2026-04-15",
+      "ym": "2026-04",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Maya",
+      "merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 6400.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0054",
+      "date": "2026-04-02",
+      "ym": "2026-04",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG49X7A",
+      "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG49X7A",
+      "tier": "1. Core Household Living",
+      "category": "Housing \u2014 Mortgage, Rent & HOA",
+      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
+      "amount": 3850.0,
+      "flow": "outflow",
+      "tags": [
+        "housing-mortgage"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0055",
+      "date": "2026-04-03",
+      "ym": "2026-04",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "unmasked_merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "tier": "1. Core Household Living",
+      "category": "Childcare & Kids Activities",
+      "subcategory": "Childcare & Kids Activities",
+      "amount": 1950.0,
+      "flow": "outflow",
+      "tags": [
+        "kids"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0056",
+      "date": "2026-04-05",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "SEATTLE CITY LIGHT UTILITY",
+      "unmasked_merchant": "SEATTLE CITY LIGHT UTILITY",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 168.4,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0057",
+      "date": "2026-04-06",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "NETFLIX.COM LOS GATOS CA",
+      "unmasked_merchant": "NETFLIX.COM LOS GATOS CA",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 22.99,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0058",
+      "date": "2026-04-08",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "unmasked_merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 14.95,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0059",
+      "date": "2026-04-10",
+      "ym": "2026-04",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Anthropic Claude Pro",
+      "unmasked_merchant": "Anthropic Claude Pro",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 20.0,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0060",
+      "date": "2026-04-11",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "PUBLIC STORAGE SEATTLE WA",
+      "unmasked_merchant": "PUBLIC STORAGE SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 195.0,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0061",
+      "date": "2026-04-07",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "WHOLEFDS BELLEVUE WA",
+      "unmasked_merchant": "WHOLEFDS BELLEVUE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 274.5,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0062",
+      "date": "2026-04-18",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "unmasked_merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 184.2,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0063",
+      "date": "2026-04-09",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
+      "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 134.4,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "unmasked-processor"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0064",
+      "date": "2026-04-14",
+      "ym": "2026-04",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Blue Bottle Coffee Seattle",
+      "unmasked_merchant": "Blue Bottle Coffee Seattle",
+      "tier": "1. Core Household Living",
+      "category": "Coffee, Cafes & Bakeries",
+      "subcategory": "Coffee, Cafes & Bakeries",
+      "amount": 24.8,
+      "flow": "outflow",
+      "tags": [
+        "cafe-bakery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0065",
+      "date": "2026-04-20",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "tier": "1. Core Household Living",
+      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "subcategory": "Food Delivery (Grubhub & Uber Eats)",
+      "amount": 62.35,
+      "flow": "outflow",
+      "tags": [
+        "food-delivery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0066",
+      "date": "2026-04-12",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER",
+      "unmasked_merchant": "UBER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 28.4,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "uber_zip": "98101"
+    },
+    {
+      "id": "D0067",
+      "date": "2026-04-16",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SHELL OIL SEATTLE WA",
+      "unmasked_merchant": "SHELL OIL SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "amount": 64.1,
+      "flow": "outflow",
+      "tags": [
+        "auto-gas"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0068",
+      "date": "2026-04-21",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "unmasked_merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "tier": "1. Core Household Living",
+      "category": "Retail, Amazon & Personal Care",
+      "subcategory": "Retail, Amazon & Personal Care",
+      "amount": 233.0,
+      "flow": "outflow",
+      "tags": [
+        "retail-amazon"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0069",
+      "date": "2026-05-01",
+      "ym": "2026-05",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Alex",
+      "merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 9200.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0070",
+      "date": "2026-05-15",
+      "ym": "2026-05",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Maya",
+      "merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 6400.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0071",
+      "date": "2026-05-02",
+      "ym": "2026-05",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG59X7A",
+      "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG59X7A",
+      "tier": "1. Core Household Living",
+      "category": "Housing \u2014 Mortgage, Rent & HOA",
+      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
+      "amount": 3850.0,
+      "flow": "outflow",
+      "tags": [
+        "housing-mortgage"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0072",
+      "date": "2026-05-03",
+      "ym": "2026-05",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "unmasked_merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "tier": "1. Core Household Living",
+      "category": "Childcare & Kids Activities",
+      "subcategory": "Childcare & Kids Activities",
+      "amount": 1950.0,
+      "flow": "outflow",
+      "tags": [
+        "kids"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0073",
+      "date": "2026-05-05",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "SEATTLE CITY LIGHT UTILITY",
+      "unmasked_merchant": "SEATTLE CITY LIGHT UTILITY",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 168.4,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0074",
+      "date": "2026-05-06",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "NETFLIX.COM LOS GATOS CA",
+      "unmasked_merchant": "NETFLIX.COM LOS GATOS CA",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 22.99,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0075",
+      "date": "2026-05-08",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "unmasked_merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 14.95,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0076",
+      "date": "2026-05-10",
+      "ym": "2026-05",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Anthropic Claude Pro",
+      "unmasked_merchant": "Anthropic Claude Pro",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 20.0,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0077",
+      "date": "2026-05-11",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "PUBLIC STORAGE SEATTLE WA",
+      "unmasked_merchant": "PUBLIC STORAGE SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 195.0,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0078",
+      "date": "2026-05-07",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "WHOLEFDS BELLEVUE WA",
+      "unmasked_merchant": "WHOLEFDS BELLEVUE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 282.5,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0079",
+      "date": "2026-05-18",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "unmasked_merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 189.2,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0080",
+      "date": "2026-05-09",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
+      "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 138.4,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "unmasked-processor"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0081",
+      "date": "2026-05-14",
+      "ym": "2026-05",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Blue Bottle Coffee Seattle",
+      "unmasked_merchant": "Blue Bottle Coffee Seattle",
+      "tier": "1. Core Household Living",
+      "category": "Coffee, Cafes & Bakeries",
+      "subcategory": "Coffee, Cafes & Bakeries",
+      "amount": 24.8,
+      "flow": "outflow",
+      "tags": [
+        "cafe-bakery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0082",
+      "date": "2026-05-20",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "tier": "1. Core Household Living",
+      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "subcategory": "Food Delivery (Grubhub & Uber Eats)",
+      "amount": 62.35,
+      "flow": "outflow",
+      "tags": [
+        "food-delivery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0083",
+      "date": "2026-05-12",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER",
+      "unmasked_merchant": "UBER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 28.4,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "uber_zip": "98101"
+    },
+    {
+      "id": "D0084",
+      "date": "2026-05-16",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SHELL OIL SEATTLE WA",
+      "unmasked_merchant": "SHELL OIL SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "amount": 64.1,
+      "flow": "outflow",
+      "tags": [
+        "auto-gas"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0085",
+      "date": "2026-05-21",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "unmasked_merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "tier": "1. Core Household Living",
+      "category": "Retail, Amazon & Personal Care",
+      "subcategory": "Retail, Amazon & Personal Care",
+      "amount": 245.0,
+      "flow": "outflow",
+      "tags": [
+        "retail-amazon"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0086",
+      "date": "2026-06-01",
+      "ym": "2026-06",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Alex",
+      "merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT ACME TECH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 9200.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0087",
+      "date": "2026-06-15",
+      "ym": "2026-06",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Maya",
+      "merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "unmasked_merchant": "DIRECT DEPOSIT NORTHWEST HEALTH PAYROLL",
+      "tier": "0. External Inflows",
+      "category": "Payroll & Salary",
+      "subcategory": "Payroll & Salary",
+      "amount": 6400.0,
+      "flow": "inflow",
+      "tags": [
+        "inflow"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0088",
+      "date": "2026-06-02",
+      "ym": "2026-06",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG69X7A",
+      "unmasked_merchant": "ACH PAYMENT TO PACIFIC CREDIT U-MTG69X7A",
+      "tier": "1. Core Household Living",
+      "category": "Housing \u2014 Mortgage, Rent & HOA",
+      "subcategory": "Housing \u2014 Mortgage, Rent & HOA",
+      "amount": 3850.0,
+      "flow": "outflow",
+      "tags": [
+        "housing-mortgage"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0089",
+      "date": "2026-06-03",
+      "ym": "2026-06",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "unmasked_merchant": "CEDAR CREEK MONTESSORI TUITION",
+      "tier": "1. Core Household Living",
+      "category": "Childcare & Kids Activities",
+      "subcategory": "Childcare & Kids Activities",
+      "amount": 1950.0,
+      "flow": "outflow",
+      "tags": [
+        "kids"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0090",
+      "date": "2026-06-05",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "SEATTLE CITY LIGHT UTILITY",
+      "unmasked_merchant": "SEATTLE CITY LIGHT UTILITY",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 168.4,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0091",
+      "date": "2026-06-06",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "NETFLIX.COM LOS GATOS CA",
+      "unmasked_merchant": "NETFLIX.COM LOS GATOS CA",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 22.99,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0092",
+      "date": "2026-06-08",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "unmasked_merchant": "AUDIBLE AUDIBLE.COM NJ",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 14.95,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0093",
+      "date": "2026-06-10",
+      "ym": "2026-06",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Anthropic Claude Pro",
+      "unmasked_merchant": "Anthropic Claude Pro",
+      "tier": "1. Core Household Living",
+      "category": "Subscriptions, Media, AI Tools & Card Fees",
+      "subcategory": "Subscriptions, Media, AI Tools & Card Fees",
+      "amount": 20.0,
+      "flow": "outflow",
+      "tags": [
+        "subscription"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0094",
+      "date": "2026-06-11",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "PUBLIC STORAGE SEATTLE WA",
+      "unmasked_merchant": "PUBLIC STORAGE SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Utilities, Telecom & Storage",
+      "subcategory": "Utilities, Telecom & Storage",
+      "amount": 195.0,
+      "flow": "outflow",
+      "tags": [
+        "utilities"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0095",
+      "date": "2026-06-07",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "WHOLEFDS BELLEVUE WA",
+      "unmasked_merchant": "WHOLEFDS BELLEVUE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 290.5,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0096",
+      "date": "2026-06-18",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "unmasked_merchant": "TRADER JOE'S #142 SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 194.2,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0097",
+      "date": "2026-06-09",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TST* SPICE ROUTE BISTRO SEATTLE WA",
+      "unmasked_merchant": "SPICE ROUTE BISTRO SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 142.4,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "unmasked-processor"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0098",
+      "date": "2026-06-14",
+      "ym": "2026-06",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Blue Bottle Coffee Seattle",
+      "unmasked_merchant": "Blue Bottle Coffee Seattle",
+      "tier": "1. Core Household Living",
+      "category": "Coffee, Cafes & Bakeries",
+      "subcategory": "Coffee, Cafes & Bakeries",
+      "amount": 24.8,
+      "flow": "outflow",
+      "tags": [
+        "cafe-bakery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0099",
+      "date": "2026-06-20",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "unmasked_merchant": "GRUBHUB*THAI KITCHEN NEW YORK NY",
+      "tier": "1. Core Household Living",
+      "category": "Food Delivery (Grubhub & Uber Eats)",
+      "subcategory": "Food Delivery (Grubhub & Uber Eats)",
+      "amount": 62.35,
+      "flow": "outflow",
+      "tags": [
+        "food-delivery"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0100",
+      "date": "2026-06-12",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER",
+      "unmasked_merchant": "UBER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 28.4,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "uber_zip": "98101"
+    },
+    {
+      "id": "D0101",
+      "date": "2026-06-16",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SHELL OIL SEATTLE WA",
+      "unmasked_merchant": "SHELL OIL SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "subcategory": "Transportation \u2014 Auto Loans, Gas & Parking",
+      "amount": 64.1,
+      "flow": "outflow",
+      "tags": [
+        "auto-gas"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0102",
+      "date": "2026-06-21",
+      "ym": "2026-06",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "unmasked_merchant": "AMAZON.COM AMZN.COM/BILL WA",
+      "tier": "1. Core Household Living",
+      "category": "Retail, Amazon & Personal Care",
+      "subcategory": "Retail, Amazon & Personal Care",
+      "amount": 257.0,
+      "flow": "outflow",
+      "tags": [
+        "retail-amazon"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0103",
+      "date": "2026-02-14",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "LULULEMON ATHLETICA SEATTLE WA",
+      "unmasked_merchant": "LULULEMON ATHLETICA SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Clothes, Shoes & Apparel",
+      "subcategory": "Clothes, Shoes & Apparel",
+      "amount": 248.0,
+      "flow": "outflow",
+      "tags": [
+        "clothes-apparel"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0104",
+      "date": "2026-04-11",
+      "ym": "2026-04",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "REI #11 SEATTLE WA",
+      "unmasked_merchant": "REI #11 SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Clothes, Shoes & Apparel",
+      "subcategory": "Clothes, Shoes & Apparel",
+      "amount": 312.5,
+      "flow": "outflow",
+      "tags": [
+        "clothes-apparel"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0105",
+      "date": "2026-05-19",
+      "ym": "2026-05",
+      "account": "Apple Card",
+      "source": "APPLE",
+      "who": "Maya",
+      "merchant": "Uniqlo USA",
+      "unmasked_merchant": "Uniqlo USA",
+      "tier": "1. Core Household Living",
+      "category": "Clothes, Shoes & Apparel",
+      "subcategory": "Clothes, Shoes & Apparel",
+      "amount": 142.8,
+      "flow": "outflow",
+      "tags": [
+        "clothes-apparel"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0106",
+      "date": "2026-01-20",
+      "ym": "2026-01",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Household",
+      "merchant": "PROGRESSIVE INSURANCE HOME AUTO",
+      "unmasked_merchant": "PROGRESSIVE INSURANCE HOME AUTO",
+      "tier": "1. Core Household Living",
+      "category": "Insurance (Home, Auto & Umbrella)",
+      "subcategory": "Insurance (Home, Auto & Umbrella)",
+      "amount": 2480.0,
+      "flow": "outflow",
+      "tags": [
+        "insurance"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0107",
+      "date": "2026-04-14",
+      "ym": "2026-04",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "IRS-USATAXPYMT FEDERAL TAX",
+      "unmasked_merchant": "IRS-USATAXPYMT FEDERAL TAX",
+      "tier": "4. Taxes, Remittances & Wealth",
+      "category": "Federal & County Taxes",
+      "subcategory": "Federal & County Taxes",
+      "amount": 8450.0,
+      "flow": "outflow",
+      "tags": [
+        "taxes"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0108",
+      "date": "2026-03-10",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "HOTEL ON BOOKING.COM VANCOUVER BC",
+      "unmasked_merchant": "HOTEL ON BOOKING.COM VANCOUVER BC",
+      "tier": "1. Core Household Living",
+      "category": "Travel \u2014 Hotels, Resorts & Lodging",
+      "subcategory": "Travel \u2014 Hotels, Resorts & Lodging",
+      "amount": 685.0,
+      "flow": "outflow",
+      "tags": [
+        "hotel-lodging",
+        "foreign-currency"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "foreign_spend": "925.00 CAD"
+    },
+    {
+      "id": "D0109",
+      "date": "2026-03-20",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "VIJ'S RESTAURANT VANCOUVER BC",
+      "unmasked_merchant": "VIJ'S RESTAURANT VANCOUVER BC",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 164.5,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "foreign-currency"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "foreign_spend": "222.00 CAD"
+    },
+    {
+      "id": "D0110",
+      "date": "2026-03-21",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "WHOLE FOODS MARKET VANCOUVER BC",
+      "unmasked_merchant": "WHOLE FOODS MARKET VANCOUVER BC",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 74.2,
+      "flow": "outflow",
+      "tags": [
+        "groceries",
+        "foreign-currency"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "foreign_spend": "100.00 CAD"
+    },
+    {
+      "id": "D0111",
+      "date": "2026-03-21",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER TRIP VANCOUVER",
+      "unmasked_merchant": "UBER TRIP VANCOUVER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 34.8,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare",
+        "foreign-currency"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "foreign_spend": "47.00 CAD"
+    },
+    {
+      "id": "D0112",
+      "date": "2026-05-01",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "ALASKA AIRLINES SEATTLE WA",
+      "unmasked_merchant": "ALASKA AIRLINES SEATTLE WA",
+      "tier": "1. Core Household Living",
+      "category": "Travel \u2014 Airfare & Airlines",
+      "subcategory": "Travel \u2014 Airfare & Airlines",
+      "amount": 842.0,
+      "flow": "outflow",
+      "tags": [
+        "airfare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "passenger": "RIVERA/ALEX"
+    },
+    {
+      "id": "D0113",
+      "date": "2026-05-05",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "AIRBNB * HM94KLP DENVER CO",
+      "unmasked_merchant": "AIRBNB * HM94KLP DENVER CO",
+      "tier": "1. Core Household Living",
+      "category": "Travel \u2014 Hotels, Resorts & Lodging",
+      "subcategory": "Travel \u2014 Hotels, Resorts & Lodging",
+      "amount": 910.0,
+      "flow": "outflow",
+      "tags": [
+        "hotel-lodging"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0114",
+      "date": "2026-05-22",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "UBER",
+      "unmasked_merchant": "UBER",
+      "tier": "1. Core Household Living",
+      "category": "Transportation \u2014 Uber, Rideshare & Transit",
+      "subcategory": "Transportation \u2014 Uber, Rideshare & Transit",
+      "amount": 52.4,
+      "flow": "outflow",
+      "tags": [
+        "uber-rideshare"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high",
+      "uber_zip": "98158"
+    },
+    {
+      "id": "D0115",
+      "date": "2026-05-23",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SAFEWAY #1042 ESTES PARK CO",
+      "unmasked_merchant": "SAFEWAY #1042 ESTES PARK CO",
+      "tier": "1. Core Household Living",
+      "category": "Groceries & Supermarkets",
+      "subcategory": "Groceries & Supermarkets",
+      "amount": 118.6,
+      "flow": "outflow",
+      "tags": [
+        "groceries"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0116",
+      "date": "2026-05-24",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "TST* MOUNTAIN BREWERY DENVER CO",
+      "unmasked_merchant": "MOUNTAIN BREWERY DENVER CO",
+      "tier": "1. Core Household Living",
+      "category": "Restaurants & Dining",
+      "subcategory": "Restaurants & Dining",
+      "amount": 146.9,
+      "flow": "outflow",
+      "tags": [
+        "restaurant",
+        "unmasked-processor"
+      ],
+      "classification_source": "deterministic",
+      "confidence": "high"
+    },
+    {
+      "id": "D0117",
+      "date": "2026-02-22",
+      "ym": "2026-02",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "PAYPAL *NORTHSTAR99 4029357733 CA",
+      "unmasked_merchant": "NORTHSTAR99 4029357733 CA",
+      "tier": "1. Core Household Living",
+      "category": "Uncategorized \u2014 Needs LLM Review",
+      "subcategory": "Uncategorized \u2014 Needs LLM Review",
+      "amount": 215.0,
+      "flow": "outflow",
+      "tags": [
+        "needs-llm-review",
+        "unmasked-processor"
+      ],
+      "classification_source": "unmapped",
+      "confidence": "low"
+    },
+    {
+      "id": "D0118",
+      "date": "2026-03-17",
+      "ym": "2026-03",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Maya",
+      "merchant": "SQ *BLUE CEDAR WORKSHOP",
+      "unmasked_merchant": "BLUE CEDAR WORKSHOP",
+      "tier": "1. Core Household Living",
+      "category": "Uncategorized \u2014 Needs LLM Review",
+      "subcategory": "Uncategorized \u2014 Needs LLM Review",
+      "amount": 138.0,
+      "flow": "outflow",
+      "tags": [
+        "needs-llm-review",
+        "unmasked-processor"
+      ],
+      "classification_source": "unmapped",
+      "confidence": "low"
+    },
+    {
+      "id": "D0119",
+      "date": "2026-04-26",
+      "ym": "2026-04",
+      "account": "Demo Checking",
+      "source": "BANK",
+      "who": "Household",
+      "merchant": "CHECK #4102 PAPER CHECK",
+      "unmasked_merchant": "CHECK #4102 PAPER CHECK",
+      "tier": "1. Core Household Living",
+      "category": "Uncategorized \u2014 Needs LLM Review",
+      "subcategory": "Uncategorized \u2014 Needs LLM Review",
+      "amount": 420.0,
+      "flow": "outflow",
+      "tags": [
+        "needs-llm-review"
+      ],
+      "classification_source": "unmapped",
+      "confidence": "low"
+    },
+    {
+      "id": "D0120",
+      "date": "2026-05-14",
+      "ym": "2026-05",
+      "account": "AMEX Card",
+      "source": "AMEX",
+      "who": "Alex",
+      "merchant": "SP EVERGREEN ROASTERS",
+      "unmasked_merchant": "EVERGREEN ROASTERS",
+      "tier": "1. Core Household Living",
+      "category": "Uncategorized \u2014 Needs LLM Review",
+      "subcategory": "Uncategorized \u2014 Needs LLM Review",
+      "amount": 54.0,
+      "flow": "outflow",
+      "tags": [
+        "needs-llm-review",
+        "unmasked-processor"
+      ],
+      "classification_source": "unmapped",
+      "confidence": "low"
+    }
+  ]
+}

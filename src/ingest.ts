@@ -1,0 +1,544 @@
+// Deterministic Multi-Bank CSV Statement Ingestion & Reprocessing Engine
+// Supports AMEX, Apple Card, HSBC Checking, HSBC Credit Cards, Chase, Capital One, Citi, Discover, BofA & generic bank/card CSVs.
+
+import fs from "node:fs";
+import path from "node:path";
+import { classifyDeterministic, GENERIC_CANCEL_META, unmaskVendor } from "./classifier.js";
+
+export interface IngestedTxn {
+  id: string;
+  date: string;
+  ym: string;
+  account: string;
+  source: string;
+  who: string;
+  merchant: string;
+  unmasked_merchant: string;
+  amex_category?: string;
+  passenger?: string;
+  uber_zip?: string;
+  foreign_spend?: string;
+  city_state?: string;
+  tags: string[];
+  tier: string;
+  category: string;
+  subcategory: string;
+  amount: number;
+  flow: "outflow" | "inflow" | "credit";
+  classification_source: "rule" | "deterministic" | "llm" | "manual" | "unmapped";
+  confidence: "high" | "medium" | "low";
+}
+
+// RFC-4180 compliant CSV parser (handles quoted commas & embedded newlines)
+export function parseCSV(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  const src = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(field);
+        field = "";
+      } else if (ch === "\r") {
+        // skip
+      } else if (ch === "\n") {
+        row.push(field);
+        if (row.some((c) => c.trim().length > 0)) rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+  }
+  row.push(field);
+  if (row.some((c) => c.trim().length > 0)) rows.push(row);
+  return rows;
+}
+
+function normalizeDate(raw: string): string | null {
+  const s = (raw || "").trim();
+  // YYYY-MM-DD
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  // MM/DD/YYYY or M/D/YYYY
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  // MM/DD/YY
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
+  if (m) return `20${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  return null;
+}
+
+function parseAmount(raw: string): number {
+  if (!raw) return 0;
+  let s = raw.trim().replace(/[$,\s]/g, "");
+  if (s.startsWith("(") && s.endsWith(")")) s = "-" + s.slice(1, -1);
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+function findCsvFiles(dir: string): string[] {
+  const out: string[] = [];
+  if (!dir || !fs.existsSync(dir)) return out;
+  const walk = (d: string, depth: number) => {
+    if (depth > 3) return;
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      if (ent.name.startsWith(".")) continue;
+      const full = path.join(d, ent.name);
+      if (ent.isDirectory()) walk(full, depth + 1);
+      else if (ent.isFile() && ent.name.toLowerCase().endsWith(".csv")) out.push(full);
+    }
+  };
+  walk(dir, 0);
+  return out.sort();
+}
+
+const INTERNAL_CC_PAYMENT_RX = /(AUTOPAY PAYMENT\s*-\s*THANK YOU|MOBILE PAYMENT\s*-\s*THANK YOU|ONLINE PAYMENT\s*-\s*THANK YOU|PAYMENT\s*-\s*THANK YOU|AUTOMATIC PAYMENT\s*-\s*THANK|PAYMENT THANK YOU|AMEX EPAYMENT|AMERICAN EXPRESS ACH PMT|APPLECARD GSBANK PAYMENT|HSBC BANK USA.*CARD|ONLINE TRANSFER TO|ONLINE TRANSFER FROM|INTERNET TRANSFER)/i;
+
+export interface IngestSummary {
+  files_processed: string[];
+  total_transactions: number;
+  deterministic_count: number;
+  unmapped_count: number;
+  trips_detected: number;
+  subscriptions_detected: number;
+  dataset: any;
+}
+
+export function ingestStatementsFolder(
+  statementsDir: string,
+  analysesDir?: string,
+  homeKeywords: string[] = []
+): IngestSummary {
+  const files = findCsvFiles(statementsDir);
+  if (files.length === 0) {
+    throw new Error(`No .csv files found in "${statementsDir}". Export CSV statements from your bank or credit cards into that folder and reprocess.`);
+  }
+
+  const dedup = new Set<string>();
+  const txns: IngestedTxn[] = [];
+  let seq = 1;
+
+  for (const filePath of files) {
+    const baseName = path.basename(filePath);
+    const content = fs.readFileSync(filePath, "utf8");
+    const rows = parseCSV(content);
+    if (rows.length < 2) continue;
+
+    const header = rows[0].map((h) => h.trim());
+    const headerLower = header.map((h) => h.toLowerCase());
+    const idxOf = (...names: string[]) => {
+      for (const n of names) {
+        const i = headerLower.indexOf(n.toLowerCase());
+        if (i >= 0) return i;
+      }
+      return -1;
+    };
+
+    const isAmex = idxOf("Extended Details") >= 0 && idxOf("Appears On Your Statement As") >= 0;
+    const isApple = idxOf("Transaction Date") >= 0 && idxOf("Clearing Date") >= 0 && idxOf("Purchased By") >= 0;
+    const isHeaderless3Col = !normalizeDate(rows[0][0]) ? false : rows[0].length >= 3 && !isNaN(parseAmount(rows[0][2]));
+    const isChecking = idxOf("Balance") >= 0 || /checking|bank|hsbc_transaction/i.test(baseName);
+
+    const startRow = isHeaderless3Col ? 0 : 1;
+
+    for (let i = startRow; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r || r.length < 2) continue;
+
+      let dateIso: string | null = null;
+      let merchant = "";
+      let amount = 0;
+      let source = "CARD";
+      let account = baseName.replace(/\.csv$/i, "");
+      let who = "Household";
+      let amexCat = "";
+      let appleCat = "";
+      let passenger = "";
+      let uberZip = "";
+      let foreignSpend = "";
+      let cityState = "";
+      let flow: "outflow" | "inflow" | "credit" = "outflow";
+
+      if (isAmex) {
+        source = "AMEX";
+        account = "AMEX Card";
+        dateIso = normalizeDate(r[idxOf("Date")] || "");
+        merchant = (r[idxOf("Description")] || "").replace(/\s+/g, " ").trim();
+        amount = parseAmount(r[idxOf("Amount")] || "0");
+        who = (r[idxOf("Card Member")] || "Household").trim().split(/\s+/)[0] || "Household";
+        amexCat = (r[idxOf("Category")] || "").trim();
+        cityState = (r[idxOf("City/State")] || "").replace(/\s+/g, " ").trim();
+        const ext = (r[idxOf("Extended Details")] || "").replace(/\s+/g, " ").trim();
+        const ref = (r[idxOf("Reference")] || "").trim();
+
+        if (!dateIso || !merchant || INTERNAL_CC_PAYMENT_RX.test(merchant)) continue;
+        const dKey = `AMEX|${dateIso}|${merchant}|${amount}|${ref}`;
+        if (dedup.has(dKey)) continue;
+        dedup.add(dKey);
+
+        const mp = ext.match(/Passenger Name\s*:\s*([^|]+?)(?:\s+Ticket|\s+Departure|\s+Additional|$)/i);
+        if (mp) passenger = mp[1].trim();
+        if (merchant.toUpperCase().includes("UBER")) {
+          const mz = ext.match(/\b(\d{5})\b/);
+          if (mz) uberZip = mz[1];
+        }
+        const mf = ext.match(/Foreign Spend Amount:\s*([0-9.,]+\s+[A-Z ]+?)(?:\s+Commission|$)/i);
+        if (mf) foreignSpend = mf[1].trim();
+        flow = amount < 0 ? "credit" : "outflow";
+      } else if (isApple) {
+        source = "APPLE";
+        account = "Apple Card";
+        dateIso = normalizeDate(r[idxOf("Transaction Date")] || "");
+        const typ = (r[idxOf("Type")] || "").trim();
+        if (/^Payment$/i.test(typ)) continue;
+        merchant = (r[idxOf("Merchant")] || r[idxOf("Description")] || "").replace(/\s+/g, " ").trim();
+        amount = parseAmount(r[idxOf("Amount (USD)")] || "0");
+        appleCat = (r[idxOf("Category")] || "").trim();
+        who = (r[idxOf("Purchased By")] || "Household").trim().split(/\s+/)[0] || "Household";
+        if (!dateIso || !merchant) continue;
+        const dKey = `APPLE|${dateIso}|${merchant}|${amount}|${who}|${i}`;
+        if (dedup.has(dKey)) continue;
+        dedup.add(dKey);
+        flow = amount < 0 ? "credit" : "outflow";
+      } else if (isHeaderless3Col) {
+        // HSBC CC / 3-col CSV: Date, Description, Amount (negative = purchase, positive = payment/credit)
+        source = /hsbc/i.test(baseName) ? "HSBC_CC" : "CARD";
+        account = baseName.replace(/\.csv$/i, "");
+        dateIso = normalizeDate(r[0] || "");
+        merchant = (r[1] || "").replace(/\s+/g, " ").trim();
+        const rawAmt = parseAmount(r[2] || "0");
+        if (!dateIso || !merchant || INTERNAL_CC_PAYMENT_RX.test(merchant)) continue;
+        // Flip sign: negative charges become positive spend outflows
+        amount = Math.round(-rawAmt * 100) / 100;
+        const dKey = `${account}|${dateIso}|${merchant}|${amount}|${i}`;
+        if (dedup.has(dKey)) continue;
+        dedup.add(dKey);
+        flow = amount < 0 ? "credit" : "outflow";
+      } else {
+        // Generic Bank Checking OR Generic Credit Card (Chase, Capital One, Citi, Discover, BofA, etc.)
+        const dIdx = idxOf("Date", "Transaction Date", "Post Date", "Posting Date");
+        const mIdx = idxOf("Description", "Merchant", "Name", "Payee", "Details");
+        const aIdx = idxOf("Amount", "Amount (USD)", "Transaction Amount");
+        const debIdx = idxOf("Debit", "Withdrawals");
+        const crdIdx = idxOf("Credit", "Deposits");
+        const cIdx = idxOf("Category");
+        if (dIdx < 0 || mIdx < 0) continue;
+
+        dateIso = normalizeDate(r[dIdx] || "");
+        merchant = (r[mIdx] || "").replace(/\s+/g, " ").trim();
+        if (!dateIso || !merchant) continue;
+
+        let rawAmt = 0;
+        if (aIdx >= 0) rawAmt = parseAmount(r[aIdx] || "0");
+        else {
+          const deb = debIdx >= 0 ? Math.abs(parseAmount(r[debIdx] || "0")) : 0;
+          const crd = crdIdx >= 0 ? Math.abs(parseAmount(r[crdIdx] || "0")) : 0;
+          rawAmt = crd - deb;
+        }
+        if (rawAmt === 0) continue;
+        if (INTERNAL_CC_PAYMENT_RX.test(merchant)) continue;
+
+        amexCat = cIdx >= 0 ? (r[cIdx] || "").trim() : "";
+        if (isChecking) {
+          source = /hsbc/i.test(baseName) ? "HSBC" : "BANK";
+          account = /hsbc/i.test(baseName) ? "HSBC Checking" : baseName.replace(/\.csv$/i, "");
+          if (rawAmt > 0) {
+            flow = "inflow";
+            amount = rawAmt;
+          } else {
+            flow = "outflow";
+            amount = Math.abs(rawAmt);
+          }
+        } else {
+          source = "CARD";
+          account = baseName.replace(/\.csv$/i, "");
+          // Most card CSVs (Chase, BofA) use negative for purchases; Discover/CapitalOne vary
+          const isNegPurchase = /chase|bofa|bank of america|hsbc/i.test(baseName) || rawAmt < 0;
+          amount = isNegPurchase && rawAmt < 0 ? Math.abs(rawAmt) : rawAmt;
+          flow = amount < 0 ? "credit" : "outflow";
+        }
+
+        const dKey = `${account}|${dateIso}|${merchant}|${amount}|${flow}|${i}`;
+        if (dedup.has(dKey)) continue;
+        dedup.add(dKey);
+      }
+
+      const cls = classifyDeterministic({
+        raw_merchant: merchant,
+        amex_category: amexCat,
+        apple_category: appleCat,
+        flow,
+        foreign_spend: foreignSpend || undefined,
+        uber_zip: uberZip || undefined,
+        passenger: passenger || undefined,
+      });
+
+      txns.push({
+        id: `T${String(seq++).padStart(4, "0")}`,
+        date: dateIso,
+        ym: dateIso.slice(0, 7),
+        account,
+        source,
+        who,
+        merchant,
+        unmasked_merchant: cls.unmasked_merchant,
+        ...(amexCat ? { amex_category: amexCat } : {}),
+        ...(passenger ? { passenger } : {}),
+        ...(uberZip ? { uber_zip: uberZip } : {}),
+        ...(foreignSpend ? { foreign_spend: foreignSpend } : {}),
+        ...(cityState ? { city_state: cityState } : {}),
+        tags: cls.tags,
+        tier: cls.tier,
+        category: cls.category,
+        subcategory: amexCat || appleCat || cls.category,
+        amount,
+        flow,
+        classification_source: cls.classification_source,
+        confidence: cls.confidence,
+      });
+    }
+  }
+
+  txns.sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const externalInflows = r2(txns.filter((t) => t.flow === "inflow").reduce((a, t) => a + t.amount, 0));
+  const totalOutflow = r2(txns.filter((t) => t.flow !== "inflow").reduce((a, t) => a + t.amount, 0));
+  const coreLiving = r2(txns.filter((t) => t.flow !== "inflow" && t.tier.startsWith("1.")).reduce((a, t) => a + t.amount, 0));
+  const taxesWealth = r2(txns.filter((t) => t.flow !== "inflow" && t.tier.startsWith("4.")).reduce((a, t) => a + t.amount, 0));
+
+  // Monthly cashflow series
+  const monthsSet = [...new Set(txns.map((t) => t.ym))].sort();
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthly = monthsSet.map((ym) => {
+    const mTxns = txns.filter((t) => t.ym === ym);
+    const moIdx = Math.max(0, Math.min(11, Number(ym.slice(5, 7)) - 1));
+    return {
+      ym,
+      label: `${monthNames[moIdx]} '${ym.slice(2, 4)}`,
+      payroll: r2(mTxns.filter((t) => t.flow === "inflow" && t.category === "Payroll & Salary").reduce((a, t) => a + t.amount, 0)),
+      equity: r2(mTxns.filter((t) => t.flow === "inflow" && t.category === "Equity & Brokerage Wires").reduce((a, t) => a + t.amount, 0)),
+      other_in: r2(mTxns.filter((t) => t.flow === "inflow" && t.category === "Deposits & Other Inflows").reduce((a, t) => a + t.amount, 0)),
+      net_sav: 0,
+      fixed_bank: r2(mTxns.filter((t) => t.flow !== "inflow" && (t.source === "HSBC" || t.source === "BANK")).reduce((a, t) => a + t.amount, 0)),
+      amex: r2(mTxns.filter((t) => t.flow !== "inflow" && t.source === "AMEX").reduce((a, t) => a + t.amount, 0)),
+      apple: r2(mTxns.filter((t) => t.flow !== "inflow" && t.source === "APPLE").reduce((a, t) => a + t.amount, 0)),
+      hsbc_cc: r2(mTxns.filter((t) => t.flow !== "inflow" && (t.source === "HSBC_CC" || t.source === "CARD")).reduce((a, t) => a + t.amount, 0)),
+    };
+  });
+
+  // Deterministic Recurring Subscription Detection
+  const subGroups = new Map<string, IngestedTxn[]>();
+  for (const t of txns) {
+    if (t.flow !== "outflow" || t.amount <= 0) continue;
+    const isSubCat = t.category.startsWith("Subscriptions") || t.category.startsWith("Utilities") || t.category.startsWith("Childcare");
+    if (!isSubCat) continue;
+    const key = unmaskVendor(t.merchant).clean.toUpperCase().slice(0, 24);
+    const arr = subGroups.get(key) || [];
+    arr.push(t);
+    subGroups.set(key, arr);
+  }
+  const subscriptions: any[] = [];
+  for (const [, arr] of subGroups.entries()) {
+    const months = new Set(arr.map((x) => x.ym));
+    const total2026 = r2(arr.reduce((a, x) => a + x.amount, 0));
+    const latest = arr.sort((a, b) => b.date.localeCompare(a.date))[0];
+    const earliest = arr[arr.length - 1];
+    const isAnnual = months.size === 1 && (total2026 >= 45 || /ANNUAL|YEARLY|PRIME|FEE/i.test(latest.merchant));
+    if (months.size < 2 && !isAnnual) continue;
+    const runRate = isAnnual ? total2026 : r2(latest.amount * 12);
+    const hiked = months.size >= 2 && earliest.amount > 0 && latest.amount > earliest.amount * 1.08;
+    const meta = GENERIC_CANCEL_META.find((m) => m.pattern.test(latest.merchant) || m.pattern.test(latest.unmasked_merchant));
+    subscriptions.push({
+      name: latest.unmasked_merchant,
+      card: latest.account,
+      freq: isAnnual ? "Annual" : "Monthly",
+      actual_2026: total2026,
+      run_rate_2027: runRate,
+      net_2027: runRate,
+      status: hiked ? "audit" : /ANNUAL FEE|GOODRX|DEEPSTASH|AUDIBLE/i.test(latest.merchant) ? "cut" : "keep",
+      flag: hiked
+        ? `Price increased from $${earliest.amount.toFixed(2)} → $${latest.amount.toFixed(2)}`
+        : `${months.size} billing cycle${months.size > 1 ? "s" : ""} detected`,
+      action: meta?.method || "Review usage before next billing cycle",
+      savings: hiked || /ANNUAL FEE/i.test(latest.merchant) ? runRate : 0,
+      category: latest.category.split("—")[0].trim(),
+      cancel_url: meta?.url || "",
+      cancel_method: meta?.method || "Check billing portal to cancel or pause.",
+    });
+  }
+  subscriptions.sort((a, b) => b.run_rate_2027 - a.run_rate_2027);
+
+  // Deterministic Trip Auto-Detection (clusters hotel/airline/foreign charges into dated windows)
+  const homeUpper = homeKeywords.map((h) => h.toUpperCase()).filter(Boolean);
+  const travelAnchors = txns
+    .filter((t) => {
+      if (t.flow !== "outflow") return false;
+      const isTravel = t.category.startsWith("Travel") || Boolean(t.foreign_spend);
+      if (!isTravel) return false;
+      if (homeUpper.length && homeUpper.some((hk) => t.merchant.toUpperCase().includes(hk))) return false;
+      return true;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const detectedTrips: any[] = [];
+  let curCluster: IngestedTxn[] = [];
+  const flushCluster = () => {
+    if (!curCluster.length) return;
+    const start = curCluster[0].date;
+    const end = curCluster[curCluster.length - 1].date;
+    const cities = [...new Set(curCluster.map((t) => t.city_state || t.unmasked_merchant.split(/\s+/).slice(-2).join(" ")).filter(Boolean))];
+    const label = cities[0] ? `Trip — ${cities[0]}` : `Trip (${start})`;
+    const kwSet = new Set<string>();
+    for (const t of curCluster) {
+      if (t.city_state) kwSet.add(t.city_state.toUpperCase());
+      const words = t.unmasked_merchant.toUpperCase().split(/\s+/).filter((w) => w.length >= 4);
+      if (words[0]) kwSet.add(words.slice(0, 2).join(" "));
+    }
+    detectedTrips.push({
+      id: `TRIP-${String(detectedTrips.length + 1).padStart(2, "0")}`,
+      name: label.slice(0, 42),
+      destination: cities.slice(0, 2).join(", ") || "Detected Travel",
+      start_date: start,
+      end_date: end,
+      location_keywords: [...kwSet].slice(0, 12),
+      booking_keywords: [...kwSet].slice(0, 8),
+      match_date_window: true,
+      notes: `Auto-detected from ${curCluster.length} travel anchor(s)`,
+    });
+    curCluster = [];
+  };
+  for (const anc of travelAnchors) {
+    if (!curCluster.length) {
+      curCluster.push(anc);
+    } else {
+      const prevDt = new Date(curCluster[curCluster.length - 1].date + "T12:00:00Z").getTime();
+      const curDt = new Date(anc.date + "T12:00:00Z").getTime();
+      if ((curDt - prevDt) / 86400000 <= 5) curCluster.push(anc);
+      else {
+        flushCluster();
+        curCluster.push(anc);
+      }
+    }
+  }
+  flushCluster();
+
+  const detCount = txns.filter((t) => t.classification_source === "deterministic").length;
+  const unmappedCount = txns.filter((t) => t.classification_source === "unmapped").length;
+  const minDate = txns.length ? txns[txns.length - 1].date : "";
+  const maxDate = txns.length ? txns[0].date : "";
+
+  const alerts: any[] = [];
+  if (unmappedCount > 0) {
+    alerts.push({
+      id: "A-UNMAPPED",
+      severity: "high",
+      deadline: "Review Queue",
+      title: `${unmappedCount} Unmapped / Ambiguous Transactions Ready for Gemini`,
+      amount: r2(txns.filter((t) => t.classification_source === "unmapped").reduce((a, t) => a + t.amount, 0)),
+      detail: "Stage 1 deterministic rules left these merchants uncategorized. Click 'Classify Unmapped with Gemini' in Setup or Merchant Map to build reusable rules.",
+    });
+  }
+  const hikedSubs = subscriptions.filter((s) => s.flag.startsWith("Price increased"));
+  for (let i = 0; i < hikedSubs.length; i++) {
+    const s = hikedSubs[i];
+    alerts.push({
+      id: `A-HIKE-${i + 1}`,
+      severity: "high",
+      deadline: "Recurring",
+      title: `Subscription Price Hike: ${s.name}`,
+      amount: s.run_rate_2027,
+      detail: `${s.flag} on ${s.card}. Review in Subscriptions tab to keep, pause, or cancel.`,
+    });
+  }
+
+  const dataset = {
+    meta: {
+      household: "Household Finance Workbench",
+      period: minDate && maxDate ? `${minDate} – ${maxDate}` : "Loaded Statements",
+      generated: new Date().toISOString().slice(0, 10),
+      verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"})`,
+      itemized_coverage_pct: 100,
+      report_path: analysesDir ? path.join(analysesDir, "Household_Financial_Summary.md") : "",
+      is_demo: false,
+      files_processed: files.map((f) => path.basename(f)),
+    },
+    kpis: {
+      external_inflows: externalInflows,
+      total_economic_outflow: totalOutflow,
+      core_living: coreLiving,
+      core_living_normalized: coreLiving,
+      home_build_capital: 0,
+      business_llc: 0,
+      taxes_remittances_wealth: taxesWealth,
+      other_cards_unitemized: 0,
+      hsbc_close_bal: 0,
+      due_next_21_days: 0,
+      travel_total: r2(txns.filter((t) => t.flow !== "inflow" && t.category.startsWith("Travel")).reduce((a, t) => a + t.amount, 0)),
+    },
+    tiers: [],
+    monthly,
+    subscriptions,
+    alerts,
+    levers: subscriptions
+      .filter((s) => s.savings > 0)
+      .slice(0, 10)
+      .map((s, i) => ({
+        id: `L${i + 1}`,
+        group: "Subscriptions",
+        name: `Cancel/Optimize ${s.name}`,
+        min: Math.round(s.savings),
+        max: Math.round(s.savings),
+        default_on: s.status === "cut",
+      })),
+    amex_perks: [],
+    amazon: null,
+    detected_trips: detectedTrips,
+    transactions: txns,
+  };
+
+  // Persist processed dataset + summary markdown into analysesDir if provided
+  if (analysesDir) {
+    fs.mkdirSync(analysesDir, { recursive: true });
+    fs.writeFileSync(path.join(analysesDir, "audit_dataset.json"), JSON.stringify(dataset, null, 2), "utf8");
+    const md = [
+      `# Household Financial Summary (${dataset.meta.period})`,
+      ``,
+      `- **Statements Processed:** ${files.length} CSV file(s) from \`${statementsDir}\``,
+      `- **Total Transactions:** ${txns.length} (${detCount} deterministic, ${unmappedCount} unmapped/needs LLM review)`,
+      `- **External Inflows:** $${externalInflows.toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+      `- **Total Net Spend / Outflows:** $${totalOutflow.toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+      `- **Subscriptions Auto-Detected:** ${subscriptions.length}`,
+      `- **Trips Auto-Detected:** ${detectedTrips.length}`,
+    ].join("\n");
+    fs.writeFileSync(path.join(analysesDir, "Household_Financial_Summary.md"), md, "utf8");
+  }
+
+  return {
+    files_processed: files.map((f) => path.basename(f)),
+    total_transactions: txns.length,
+    deterministic_count: detCount,
+    unmapped_count: unmappedCount,
+    trips_detected: detectedTrips.length,
+    subscriptions_detected: subscriptions.length,
+    dataset,
+  };
+}

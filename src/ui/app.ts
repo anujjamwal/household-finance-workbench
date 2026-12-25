@@ -1,0 +1,1807 @@
+import {
+  App,
+  applyDocumentTheme,
+  applyHostStyleVariables,
+} from "@modelcontextprotocol/ext-apps";
+import { z } from "zod";
+
+interface Txn {
+  id: string;
+  date: string;
+  ym: string;
+  account: string;
+  source: string;
+  who: string;
+  merchant: string;
+  raw_merchant: string;
+  canonical_merchant: string;
+  unmasked_merchant?: string;
+  amex_category?: string;
+  passenger?: string;
+  uber_zip?: string;
+  foreign_spend?: string;
+  city_state?: string;
+  tags?: string[];
+  classification_source?: string;
+  confidence?: string;
+  base_tier?: string;
+  base_category?: string;
+  tier: string;
+  category: string;
+  subcategory: string;
+  amount: number;
+  flow: string;
+  mapped_by_rule?: string;
+  overridden?: boolean;
+  trip_id?: string;
+  trip_name?: string;
+  trip_match_reason?: string;
+  reclassified_to_travel?: boolean;
+}
+
+interface TxnQueryResult {
+  total_count: number;
+  total_amount: number;
+  outflow_total?: number;
+  outflow_count?: number;
+  inflow_total?: number;
+  inflow_count?: number;
+  net_cashflow?: number;
+  offset: number;
+  limit: number;
+  returned_count: number;
+  top_merchants: Array<{ merchant: string; count: number; total: number }>;
+  transactions: Txn[];
+}
+
+interface TripSummary {
+  id: string;
+  name: string;
+  destination: string;
+  start_date: string;
+  end_date: string;
+  location_keywords: string[];
+  booking_keywords: string[];
+  notes?: string;
+  tx_count: number;
+  airfare: number;
+  lodging: number;
+  rental_rail_ins: number;
+  direct_travel: number;
+  uber_transit: number;
+  in_trip_dining: number;
+  in_trip_groceries: number;
+  in_trip_local: number;
+  in_trip_non_travel: number;
+  total_spend: number;
+}
+
+interface TravelIntel {
+  rollup_mode: boolean;
+  trips_count: number;
+  direct_travel_total: number;
+  in_trip_dining_total: number;
+  in_trip_groceries_total: number;
+  in_trip_uber_total: number;
+  in_trip_local_total: number;
+  in_trip_total: number;
+  in_trip_tx_count: number;
+  combined_travel_total: number;
+  unassigned_travel_count: number;
+  unassigned_travel_total: number;
+  trips: TripSummary[];
+}
+
+interface SubItem {
+  id: string;
+  name: string;
+  card: string;
+  freq: string;
+  actual_2026: number;
+  run_rate_2027: number;
+  net_2027: number;
+  status: string;
+  flag: string;
+  action: string;
+  savings: number;
+  category: string;
+  cancel_url?: string;
+  cancel_method?: string;
+  notes?: string;
+}
+
+interface MerchantRule {
+  id: string;
+  pattern: string;
+  match_mode?: "substring" | "regex";
+  canonical_name: string;
+  tier: string;
+  category: string;
+  is_subscription?: boolean;
+  notes?: string;
+  updated_at: string;
+  match_count: number;
+  match_total: number;
+}
+
+interface RawMerchantStat {
+  raw_merchant: string;
+  canonical_merchant: string;
+  tier: string;
+  category: string;
+  count: number;
+  total: number;
+  mapped_by_rule?: string;
+  classification_source?: string;
+  sources: string[];
+}
+
+interface UnmappedMerchant {
+  raw_merchant: string;
+  unmasked_merchant: string;
+  count: number;
+  total: number;
+  sample_dates: string[];
+  accounts: string[];
+  tx_ids: string[];
+}
+
+interface LlmReport {
+  id: string;
+  title: string;
+  report_type: string;
+  created_at: string;
+  summary: string;
+  markdown: string;
+  tags: string[];
+}
+
+interface WorkspaceConfig {
+  statements_dir: string;
+  analyses_dir: string;
+  custom_dataset_path?: string;
+  home_city_keywords: string[];
+  home_zips: string[];
+  enable_gmail: boolean;
+  enable_gdrive_backup: boolean;
+  gdrive_backup_folder: string;
+  use_demo_data: boolean;
+  last_reprocessed_at?: string;
+  last_reprocess_files?: string[];
+}
+
+interface ClassificationStats {
+  total_spend_txns: number;
+  rule_count: number;
+  deterministic_count: number;
+  manual_llm_count: number;
+  unmapped_count: number;
+  unmapped_total: number;
+}
+
+interface DashboardPayload {
+  initialView?: { tab?: string; search?: string; category?: string; month?: string; trip?: string };
+  meta: {
+    household: string;
+    period: string;
+    verified_checks: string;
+    itemized_coverage_pct: number;
+    report_path?: string;
+    overrides_count?: number;
+    rules_count?: number;
+    is_demo?: boolean;
+    github_repo_url?: string;
+    github_issues_url?: string;
+  };
+  workspace: WorkspaceConfig;
+  classification_stats: ClassificationStats;
+  unmapped_merchants: UnmappedMerchant[];
+  kpis: Record<string, number>;
+  tiers: Array<{ tier: string; total: number; categories: Array<{ name: string; hsbc: number; amex: number; apple: number; hsbc_cc: number; total: number; count?: number }> }>;
+  monthly: Array<{ ym: string; label: string; payroll: number; equity: number; other_in: number; net_sav: number; fixed_bank: number; amex: number; apple: number; hsbc_cc: number }>;
+  subscriptions: SubItem[];
+  alerts: Array<{ id: string; severity: string; deadline: string; title: string; amount: number; detail: string }>;
+  done_alerts?: Record<string, boolean>;
+  levers: Array<{ id: string; group: string; name: string; min: number; max: number; default_on: boolean }>;
+  amex_perks: Array<{ perk: string; allowance: number; claimed: number; status: string; note: string }>;
+  amazon: { total_orders: number; retail_orders: number; digital_orders: number; gross_amex: number; direct_refunds: number; net_amex_before_pts: number; points_credits: number; open_returns_risk: number; buckets: Array<{ name: string; amount: number; note: string }> } | null;
+  merchant_rules: MerchantRule[];
+  top_merchants: RawMerchantStat[];
+  llm_reports: LlmReport[];
+  travel_intel?: TravelIntel;
+  facets: { categories: string[]; tiers: string[]; tags?: string[]; sources?: string[]; members?: string[]; total_transactions: number };
+  initialTransactions: TxnQueryResult;
+}
+
+const state = {
+  data: null as DashboardPayload | null,
+  tab: "overview",
+  chartMode: "cashflow" as "cashflow" | "cards",
+  subFilter: "ALL",
+  subSearch: "",
+  showAddSub: false,
+  cancelModalSub: null as SubItem | null,
+  recatModalTxn: null as Txn | null,
+  merchantSearch: "",
+  merchantListMode: "unmapped" as "unmapped" | "all",
+  editingRule: null as Partial<MerchantRule> | null,
+  editingTrip: null as Partial<TripSummary> | null,
+  showTripForm: false,
+  selectedReportId: "" as string,
+  reprocessing: false,
+  txFilters: {
+    search: "",
+    tier: "ALL",
+    category: "ALL",
+    source: "ALL",
+    who: "ALL",
+    month: "ALL",
+    flow: "spend",
+    trip: "ALL",
+    tag: "ALL",
+    classification_status: "ALL",
+    sort: "date_desc",
+    offset: 0,
+    limit: 80,
+  },
+  txResult: null as TxnQueryResult | null,
+  txLoading: false,
+  leverState: {} as Record<string, boolean>,
+  doneAlerts: {} as Record<string, boolean>,
+  canMessage: false,
+  canContext: false,
+  canServerTools: false,
+  canOpenLinks: false,
+  attachedLabel: "",
+};
+
+const fmt = (n: number, dec = 0) =>
+  (n < 0 ? "-$" : "$") +
+  Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+const esc = (s: string) =>
+  String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+function renderSimpleMarkdown(md: string): string {
+  const lines = md.split("\n");
+  let html = "";
+  let inUl = false;
+  let inOl = false;
+  const closeLists = () => {
+    if (inUl) { html += "</ul>"; inUl = false; }
+    if (inOl) { html += "</ol>"; inOl = false; }
+  };
+  const inline = (s: string) =>
+    esc(s)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`(.+?)`/g, "<code class='mono'>$1</code>");
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { closeLists(); continue; }
+    if (line.startsWith("### ")) { closeLists(); html += `<h3>${inline(line.slice(4))}</h3>`; }
+    else if (line.startsWith("## ")) { closeLists(); html += `<h3>${inline(line.slice(3))}</h3>`; }
+    else if (line.startsWith("- ") || line.startsWith("* ")) {
+      if (inOl) { html += "</ol>"; inOl = false; }
+      if (!inUl) { html += "<ul>"; inUl = true; }
+      html += `<li>${inline(line.slice(2))}</li>`;
+    } else if (/^\d+\.\s+/.test(line)) {
+      if (inUl) { html += "</ul>"; inUl = false; }
+      if (!inOl) { html += "<ol>"; inOl = true; }
+      html += `<li>${inline(line.replace(/^\d+\.\s+/, ""))}</li>`;
+    } else {
+      closeLists();
+      html += `<p style="margin:6px 0;">${inline(line)}</p>`;
+    }
+  }
+  closeLists();
+  return html;
+}
+
+let toastTimer: number | null = null;
+function showToast(msg: string) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  if (toastTimer) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.remove("show"), 3600);
+}
+
+const app = new App({ name: "Household Finance Workbench", version: "2.0.0" }, {});
+
+async function askGemini(prompt: string) {
+  if (!prompt.trim()) return;
+  if (state.canMessage) {
+    try {
+      await app.sendMessage({ role: "user", content: [{ type: "text", text: prompt }] });
+      showToast("Sent to Gemini!");
+      return;
+    } catch (err) {
+      console.error("sendMessage failed:", err);
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(prompt);
+    showToast("Copied Gemini prompt to clipboard!");
+  } catch {
+    showToast("Prompt ready — paste in Gemini chat");
+  }
+}
+
+async function attachContextToGemini(label: string, description: string, text: string) {
+  if (state.canContext) {
+    try {
+      await app.updateModelContext({
+        content: [
+          {
+            type: "text",
+            text,
+            _meta: { "com.google.antigravity/ui": { label, description } },
+          } as any,
+        ],
+      });
+      state.attachedLabel = label;
+      showToast(`Attached "${label}" to next Gemini prompt!`);
+      renderTopContextBadge();
+      return;
+    } catch (err) {
+      console.error("updateModelContext failed:", err);
+    }
+  }
+  await askGemini(`Analyze this slice (${label}):\n${text}`);
+}
+
+async function openExternalLink(url: string) {
+  if (!url) return;
+  if (state.canOpenLinks) {
+    try {
+      await app.openLink({ url });
+      return;
+    } catch { /* fallback */ }
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+async function openAuditReport() {
+  const rp = state.data?.meta.report_path;
+  if (!rp) return;
+  try {
+    const res = await app.request(
+      { method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri: `file://${rp}` } },
+      z.object({ isError: z.boolean().optional() }).passthrough()
+    );
+    if (!res?.isError) { showToast("Opened Markdown Report"); return; }
+  } catch { /* ignore */ }
+  showToast("Report: " + rp);
+}
+
+async function callTool<T = any>(name: string, args: Record<string, unknown>): Promise<T | null> {
+  if (!state.canServerTools) {
+    showToast("Server tools require opening inside Antigravity plugin pane");
+    return null;
+  }
+  try {
+    const res = await app.callServerTool({ name, arguments: args });
+    if (res?.isError) {
+      const errText = (res.content as any[])?.find((c) => c?.type === "text")?.text || "Server error";
+      console.error(`Tool ${name} returned error:`, errText);
+      showToast(`Error: ${errText.slice(0, 140)}`);
+      return null;
+    }
+    return (res?.structuredContent ?? null) as T | null;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`Tool ${name} failed:`, err);
+    showToast(`Failed (${name}): ${msg.slice(0, 120)}`);
+    return null;
+  }
+}
+
+function applyServerDashboardUpdate(dash: DashboardPayload, keepTab = true) {
+  hydrate(dash, keepTab);
+  if (keepTab && state.tab === "transactions") runTxnQuery();
+}
+
+async function runTxnQuery() {
+  if (!state.data || !state.canServerTools) return;
+  state.txLoading = true;
+  renderMain();
+  const res = await callTool<TxnQueryResult>("query_transactions", {
+    search: state.txFilters.search || undefined,
+    tier: state.txFilters.tier !== "ALL" ? state.txFilters.tier : undefined,
+    category: state.txFilters.category !== "ALL" ? state.txFilters.category : undefined,
+    source: state.txFilters.source !== "ALL" ? state.txFilters.source : undefined,
+    who: state.txFilters.who !== "ALL" ? state.txFilters.who : undefined,
+    month: state.txFilters.month !== "ALL" ? state.txFilters.month : undefined,
+    flow: state.txFilters.flow !== "ALL" ? state.txFilters.flow : undefined,
+    trip: state.txFilters.trip !== "ALL" ? state.txFilters.trip : undefined,
+    tag: state.txFilters.tag !== "ALL" ? state.txFilters.tag : undefined,
+    classification_status: state.txFilters.classification_status !== "ALL" ? state.txFilters.classification_status : undefined,
+    sort: state.txFilters.sort,
+    limit: state.txFilters.limit,
+    offset: state.txFilters.offset,
+  });
+  state.txLoading = false;
+  if (res) state.txResult = res;
+  renderMain();
+}
+
+function drillToCategory(cat: string) {
+  state.tab = "transactions";
+  state.txFilters = { ...state.txFilters, search: "", tier: "ALL", category: cat, flow: "spend", trip: "ALL", tag: "ALL", classification_status: "ALL", offset: 0, sort: "amount_desc" };
+  renderAll();
+  runTxnQuery();
+}
+
+function drillToMerchant(pattern: string) {
+  state.tab = "transactions";
+  state.txFilters = { ...state.txFilters, search: pattern, tier: "ALL", category: "ALL", flow: "spend", trip: "ALL", tag: "ALL", classification_status: "ALL", offset: 0, sort: "date_desc" };
+  renderAll();
+  runTxnQuery();
+}
+
+function drillToTrip(tripFilter: string) {
+  state.tab = "transactions";
+  state.txFilters = { ...state.txFilters, search: "", tier: "ALL", category: "ALL", flow: "spend", trip: tripFilter, tag: "ALL", classification_status: "ALL", offset: 0, sort: "date_desc" };
+  renderAll();
+  runTxnQuery();
+}
+
+function drillToUnmapped() {
+  state.tab = "transactions";
+  state.txFilters = { ...state.txFilters, search: "", tier: "ALL", category: "ALL", flow: "spend", trip: "ALL", tag: "ALL", classification_status: "unmapped", offset: 0, sort: "amount_desc" };
+  renderAll();
+  runTxnQuery();
+}
+
+function renderTopContextBadge() {
+  const el = document.getElementById("ctx-pill");
+  if (!el) return;
+  el.innerHTML = state.attachedLabel ? `<span class="badge badge-info">Context: ${esc(state.attachedLabel)}</span>` : "";
+}
+
+function renderMonthlySVG(): string {
+  const ms = state.data!.monthly;
+  if (!ms.length) return `<div class="empty-state">No monthly series available yet.</div>`;
+  const W = 740, H = 220, padL = 54, padR = 14, padT = 16, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const isCF = state.chartMode === "cashflow";
+  const maxVal = Math.max(...ms.map((m) => (isCF ? Math.max(m.payroll + m.equity + m.other_in, m.fixed_bank + m.amex + m.apple + m.hsbc_cc) : m.amex + m.apple + m.hsbc_cc)), 1000);
+  const step = maxVal > 50000 ? 20000 : maxVal > 15000 ? 5000 : 2000;
+  const ceilMax = Math.ceil(maxVal / step) * step;
+  const slotW = plotW / ms.length;
+
+  let grid = "", bars = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = (ceilMax / 4) * i;
+    const y = padT + plotH - (v / ceilMax) * plotH;
+    grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--bd-2)" stroke-dasharray="3,3" />`;
+    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--tx-3)" font-size="11">$${Math.round(v / 1000)}k</text>`;
+  }
+  ms.forEach((m, idx) => {
+    const x0 = padL + idx * slotW + 6;
+    const bw = Math.max(10, Math.min(34, (slotW - 14) / (isCF ? 2 : 1)));
+    if (isCF) {
+      const inc = m.payroll + m.equity + m.other_in;
+      const out = m.fixed_bank + m.amex + m.apple + m.hsbc_cc;
+      const hIn = (inc / ceilMax) * plotH;
+      const hFix = (m.fixed_bank / ceilMax) * plotH;
+      const hCard = ((m.amex + m.apple + m.hsbc_cc) / ceilMax) * plotH;
+      bars += `<rect x="${x0}" y="${padT + plotH - hIn}" width="${bw - 2}" height="${hIn}" rx="3" fill="var(--chart-2)"><title>${m.label} Inflows: ${fmt(inc)}</title></rect>`;
+      bars += `<rect x="${x0 + bw}" y="${padT + plotH - hFix}" width="${bw - 2}" height="${hFix}" rx="2" fill="var(--chart-1)"><title>${m.label} Bank Outflows: ${fmt(m.fixed_bank)}</title></rect>`;
+      bars += `<rect x="${x0 + bw}" y="${padT + plotH - (out / ceilMax) * plotH}" width="${bw - 2}" height="${hCard}" rx="2" fill="var(--chart-3)"><title>${m.label} Cards: ${fmt(m.amex + m.apple + m.hsbc_cc)}</title></rect>`;
+    } else {
+      const hA = (Math.max(0, m.amex) / ceilMax) * plotH;
+      const hP = (Math.max(0, m.apple) / ceilMax) * plotH;
+      const hH = (Math.max(0, m.hsbc_cc) / ceilMax) * plotH;
+      let y = padT + plotH;
+      y -= hA; bars += `<rect x="${x0 + 4}" y="${y}" width="${bw - 8}" height="${hA}" rx="2" fill="var(--chart-1)"><title>${m.label} AMEX: ${fmt(m.amex)}</title></rect>`;
+      y -= hP; bars += `<rect x="${x0 + 4}" y="${y}" width="${bw - 8}" height="${hP}" rx="2" fill="var(--chart-4)"><title>${m.label} Apple: ${fmt(m.apple)}</title></rect>`;
+      y -= hH; bars += `<rect x="${x0 + 4}" y="${y}" width="${bw - 8}" height="${hH}" rx="2" fill="var(--chart-3)"><title>${m.label} Other Cards: ${fmt(m.hsbc_cc)}</title></rect>`;
+    }
+    bars += `<text x="${x0 + (isCF ? bw : bw / 2)}" y="${H - 8}" text-anchor="middle" fill="var(--tx-2)" font-size="11">${m.label}</text>`;
+  });
+  const legend = isCF
+    ? `<div class="legend"><span class="legend-item"><span class="swatch" style="background:var(--chart-2)"></span>Inflows (Payroll + Equity)</span><span class="legend-item"><span class="swatch" style="background:var(--chart-1)"></span>Bank Outflows</span><span class="legend-item"><span class="swatch" style="background:var(--chart-3)"></span>Credit Cards</span></div>`
+    : `<div class="legend"><span class="legend-item"><span class="swatch" style="background:var(--chart-1)"></span>AMEX</span><span class="legend-item"><span class="swatch" style="background:var(--chart-4)"></span>Apple Card</span><span class="legend-item"><span class="swatch" style="background:var(--chart-3)"></span>Other Credit Cards</span></div>`;
+  return `<svg class="svg-chart" viewBox="0 0 ${W} ${H}">${grid}${bars}</svg>${legend}`;
+}
+
+function renderOverview(): string {
+  const d = state.data!;
+  const k = d.kpis;
+  const ti = d.travel_intel;
+  const cs = d.classification_stats;
+  const monthsCount = Math.max(1, d.monthly.length || 12);
+  const maxTier = Math.max(...d.tiers.filter((t) => t.total > 0).map((t) => t.total), 1);
+  const tierColors = ["#3b82f6", "#8b5cf6", "#06b6d4", "#f59e0b", "#64748b", "#10b981"];
+  const cancelledSave = d.subscriptions.filter((s) => s.status === "cancelled" || s.status === "paused").reduce((a, s) => a + s.run_rate_2027, 0);
+  const plannedSave = d.subscriptions.filter((s) => ["cut", "cancel_soon", "cancel_planned", "cancel_drafted"].includes(s.status)).reduce((a, s) => a + (s.savings || s.run_rate_2027), 0);
+  const detPct = cs.total_spend_txns > 0 ? Math.round(((cs.rule_count + cs.deterministic_count + cs.manual_llm_count) / cs.total_spend_txns) * 100) : 100;
+
+  const coreCats = d.tiers.find((t) => t.tier.startsWith("1."))?.categories || [];
+  const catSum = (pred: (name: string) => boolean) =>
+    coreCats.filter((c) => pred(c.name)).reduce((acc, c) => ({ total: acc.total + c.total, count: acc.count + (c.count || 0) }), { total: 0, count: 0 });
+
+  const homeCats = [
+    { icon: "🏠", label: "Mortgage & Housing", sub: "Mortgage, rent & HOAs", ...catSum((n) => n.startsWith("Housing")), color: "#3b82f6", action: `data-jump="spending"` },
+    { icon: "👶", label: "Kids & Childcare", sub: "School, camps & activities", ...catSum((n) => n.startsWith("Childcare")), color: "#ec4899", action: `data-drill-prefix="Childcare"` },
+    { icon: "✈️", label: ti?.rollup_mode ? "Travel (All-In)" : "Travel (Bookings)", sub: ti?.rollup_mode ? `${ti.trips_count} trips incl. in-trip food & rides` : "Flights, hotels, rentals & ins", ...catSum((n) => n.startsWith("Travel")), color: "#06b6d4", action: `data-jump="trips"` },
+    { icon: "🚗", label: "Auto, Gas & Parking", sub: "Auto loans, fuel, tolls & service", ...catSum((n) => n === "Transportation — Auto Loans, Gas & Parking"), color: "#64748b", action: `data-drill="Transportation — Auto Loans, Gas & Parking"` },
+    { icon: "📦", label: "Retail, Amazon & Home", sub: "Amazon, household & personal", ...catSum((n) => n.startsWith("Retail")), color: "#8b5cf6", action: `data-drill-prefix="Retail"` },
+    { icon: "🍽️", label: "Restaurants & Dining", sub: ti?.rollup_mode ? "At-home restaurants" : "All restaurants", ...catSum((n) => n === "Restaurants & Dining"), color: "#f97316", action: `data-drill="Restaurants & Dining"` },
+    { icon: "🛒", label: "Groceries & Markets", sub: "Supermarkets & grocery delivery", ...catSum((n) => n.startsWith("Groceries")), color: "#10b981", action: `data-drill="Groceries & Supermarkets"` },
+    { icon: "⚡", label: "Utilities & Storage", sub: "Power, internet, phone & storage", ...catSum((n) => n.startsWith("Utilities")), color: "#eab308", action: `data-drill="Utilities, Telecom & Storage"` },
+    { icon: "🛡️", label: "Insurance", sub: "Home, auto & umbrella policies", ...catSum((n) => n.startsWith("Insurance")), color: "#0ea5e9", action: `data-drill-prefix="Insurance"` },
+    { icon: "👕", label: "Clothes & Apparel", sub: "Clothing, shoes & outdoor gear", ...catSum((n) => n === "Clothes, Shoes & Apparel"), color: "#d946ef", action: `data-drill="Clothes, Shoes & Apparel"` },
+    { icon: "🔁", label: "Subscriptions & Fees", sub: "AI tools, streaming & card fees", ...catSum((n) => n.startsWith("Subscriptions")), color: "#6366f1", action: `data-jump="subscriptions"` },
+    { icon: "💻", label: "Electronics & Tech", sub: "Hardware, computers & gear", ...catSum((n) => n.startsWith("Electronics")), color: "#14b8a6", action: `data-drill-prefix="Electronics"` },
+    { icon: "🎁", label: "Gifts, Charity & Misc", sub: "Checks, gifts & miscellaneous", ...catSum((n) => n.startsWith("Gifts")), color: "#a855f7", action: `data-drill-prefix="Gifts"` },
+    { icon: "☕", label: "Coffee, Cafes & Bakeries", sub: "Coffee shops, cafes & bakeries", ...catSum((n) => n === "Coffee, Cafes & Bakeries"), color: "#d97706", action: `data-drill="Coffee, Cafes & Bakeries"` },
+    { icon: "🩺", label: "Healthcare & Pharmacy", sub: "Medical, dental, pharmacy & fitness", ...catSum((n) => n.startsWith("Healthcare")), color: "#ef4444", action: `data-drill="Healthcare, Pharmacy & Wellness"` },
+    { icon: "🎟️", label: "Entertainment & Rec", sub: "Movies, museums & outings", ...catSum((n) => n.startsWith("Entertainment")), color: "#22c55e", action: `data-drill="Entertainment & Recreation"` },
+    { icon: "🛵", label: "Food Delivery", sub: "Grubhub, Uber Eats & DoorDash", ...catSum((n) => n.startsWith("Food Delivery")), color: "#fb7185", action: `data-drill="Food Delivery (Grubhub & Uber Eats)"` },
+    { icon: "🚕", label: "Transport (Uber/Lyft/Transit)", sub: ti?.rollup_mode ? "Local rideshare & transit" : "All Uber, Lyft, Ola & Metro", ...catSum((n) => n === "Transportation — Uber, Rideshare & Transit"), color: "#f59e0b", action: `data-drill="Transportation — Uber, Rideshare & Transit"` },
+    { icon: "🤖", label: "Uncategorized (LLM Queue)", sub: "Click to classify with Gemini", ...catSum((n) => n.startsWith("Uncategorized")), color: "#ef4444", action: `data-drill-unmapped="1"` },
+  ].filter((c) => Math.abs(c.total) > 0.01).sort((a, b) => b.total - a.total);
+
+  const maxHomeCat = Math.max(...homeCats.map((c) => c.total), 1);
+  const coreBase = Math.max(k.core_living, 1);
+
+  return `
+    ${d.meta.is_demo ? `<div class="card" style="border-color:var(--accent);background:var(--accent-soft);">
+      <div class="card-title" style="margin-bottom:4px;">
+        <span>👋 Demo Mode — Viewing Synthetic Sample Data</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm btn-primary" data-jump="setup">Configure My Folders &amp; Statements →</button>
+        </div>
+      </div>
+      <div class="kpi-sub">Set your local <strong>Statements Folder</strong> and <strong>Analyses Folder</strong> in <strong>⚙ Setup &amp; Data</strong>, optionally connect Gmail &amp; Google Drive backup, and click <strong>Reprocess Statements</strong>.</div>
+    </div>` : ""}
+
+    <div class="grid-kpi">
+      <div class="card"><div class="kpi-label">External Inflows</div><div class="kpi-val" style="color:var(--c-success)">${fmt(k.external_inflows)}</div><div class="kpi-sub">Payroll, equity &amp; deposits</div></div>
+      <div class="card"><div class="kpi-label">Total Net Outflows</div><div class="kpi-val">${fmt(k.total_economic_outflow)}</div><div class="kpi-sub">${d.facets.total_transactions.toLocaleString()} txns loaded</div></div>
+      <div class="card"><div class="kpi-label">Core Household Living</div><div class="kpi-val">${fmt(k.core_living)}</div><div class="kpi-sub">Avg ${fmt(k.core_living / monthsCount)}/mo</div></div>
+      <div class="card"><div class="kpi-label">Subscription Savings</div><div class="kpi-val" style="color:var(--c-success)">${fmt(cancelledSave)}</div><div class="kpi-sub">Realized • +${fmt(plannedSave)}/yr queued</div></div>
+      <div class="card" style="${cs.unmapped_count > 0 ? "border-color:var(--c-warn)" : ""}">
+        <div class="kpi-label">Categorization Health</div>
+        <div class="kpi-val" style="color:${cs.unmapped_count > 0 ? "var(--c-warn)" : "var(--c-success)"}">${detPct}%</div>
+        <div class="kpi-sub">${cs.rule_count + cs.deterministic_count} deterministic • ${cs.unmapped_count} need LLM</div>
+      </div>
+      <div class="card"><div class="kpi-label">Rules &amp; Reports</div><div class="kpi-val" style="color:var(--c-info)">${d.merchant_rules.length} / ${d.llm_reports.length}</div><div class="kpi-sub">Substring/Regex rules • LLM reports</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Household Spend by Category (Click Any Category to Drill Down)</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${ti ? `<button id="ti-toggle-overview" class="btn btn-sm ${ti.rollup_mode ? "btn-primary" : ""}">✈ Travel Rollup: ${ti.rollup_mode ? "ON" : "OFF"}</button>` : ""}
+          ${cs.unmapped_count > 0 ? `<button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to review all unmapped/ambiguous merchants. If Gmail is enabled, search for receipts for any cryptic PayPal/Check descriptors. Then save clean reusable substring or regex rules via manage_merchant_mapping(action='batch_save', rules=[...]).">🤖 Classify ${cs.unmapped_count} Unmapped</button>` : ""}
+          <button class="btn btn-sm" data-jump="spending">Full Breakdowns →</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px;">
+        ${homeCats.map((c) => `
+          <div ${c.action} style="cursor:pointer;padding:9px 10px;border:1px solid var(--bd-2);border-radius:8px;background:var(--bg-1);display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
+              <span style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.icon} ${esc(c.label)}</span>
+              <span class="mono" style="font-size:13px;font-weight:700;">${fmt(c.total, 0)}</span>
+            </div>
+            <div class="bar-track" style="height:5px;"><div class="bar-fill" style="width:${Math.max(3, Math.min(100, (c.total / maxHomeCat) * 100))}%;background:${c.color};"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--tx-3);">
+              <span>${esc(c.sub)}</span>
+              <span class="mono">${fmt(c.total / monthsCount, 0)}/mo • ${(c.total / coreBase * 100).toFixed(1)}%</span>
+            </div>
+          </div>`).join("")}
+      </div>
+      ${(k.home_build_capital || k.taxes_remittances_wealth || k.business_llc || k.other_cards_unitemized) ? `
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--bd-2);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+        <span class="kpi-sub"><strong>Non-Living Capital &amp; Outflows:</strong></span>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${k.home_build_capital ? `<span class="badge badge-muted">🏗️ Major Capital / Build: <strong>${fmt(k.home_build_capital, 0)}</strong></span>` : ""}
+          ${k.taxes_remittances_wealth ? `<span class="badge badge-muted">🏛️ Taxes, Remittances &amp; Wealth: <strong>${fmt(k.taxes_remittances_wealth, 0)}</strong></span>` : ""}
+          ${k.business_llc ? `<span class="badge badge-muted">💼 Business Expenses: <strong>${fmt(k.business_llc, 0)}</strong></span>` : ""}
+          ${k.other_cards_unitemized ? `<span class="badge badge-muted">💳 Other Unitemized Cards: <strong>${fmt(k.other_cards_unitemized, 0)}</strong></span>` : ""}
+        </div>
+      </div>` : ""}
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Monthly Cash Flow &amp; Card Spend Trajectory</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm ${state.chartMode === "cashflow" ? "btn-primary" : ""}" data-chart="cashflow">Inflows vs Outflows</button>
+          <button class="btn btn-sm ${state.chartMode === "cards" ? "btn-primary" : ""}" data-chart="cards">Card Spend Breakdown</button>
+        </div>
+      </div>
+      ${renderMonthlySVG()}
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>Spend Breakdown by Tier</span>
+          <button class="btn btn-sm" data-ask="Using get_finance_summary(section='tiers'), summarize my spending tiers and top 3 budget optimization opportunities, then save the summary via manage_workspace(action='save_report').">Generate LLM Summary</button>
+        </div>
+        ${d.tiers.map((t, i) => `
+          <div class="bar-row">
+            <div class="bar-head"><span><strong>${esc(t.tier)}</strong> <span style="color:var(--tx-3)">(${k.total_economic_outflow ? (t.total / k.total_economic_outflow * 100).toFixed(1) : "0.0"}%)</span></span><span class="mono"><strong>${fmt(t.total, 2)}</strong></span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(t.total) / maxTier * 100)}%;background:${tierColors[i % tierColors.length]}"></div></div>
+          </div>`).join("")}
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Quick Workbench Jump</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="sim-row" data-jump="setup"><div><strong>⚙ Setup, Folders &amp; Reprocess</strong><div class="kpi-sub">${d.workspace.statements_dir ? esc(d.workspace.statements_dir) : "Configure Statements & Analyses folders + Gmail/Drive"}</div></div><span class="btn btn-sm">Open →</span></div>
+          <div class="sim-row" data-jump="trips"><div><strong>✈ Trips &amp; Travel Intelligence</strong><div class="kpi-sub">${ti?.trips_count ?? 0} trips • ${fmt(ti?.in_trip_total ?? 0)} away dining/groceries/rides tagged</div></div><span class="btn btn-sm">Open →</span></div>
+          <div class="sim-row" data-jump="subscriptions"><div><strong>Subscriptions &amp; Cancellations</strong><div class="kpi-sub">${d.subscriptions.length} tracked • ${fmt(plannedSave)}/yr queued to cancel/pause</div></div><span class="btn btn-sm">Open →</span></div>
+          <div class="sim-row" data-jump="merchants"><div><strong>Merchant Map (Substring &amp; Regex)</strong><div class="kpi-sub">${d.merchant_rules.length} active rules • ${cs.unmapped_count} unmapped for Gemini</div></div><span class="btn btn-sm">Open →</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSpending(): string {
+  const d = state.data!;
+  const amz = d.amazon;
+  const ti = d.travel_intel;
+  return `
+    ${ti ? `<div class="card" style="border-color:var(--c-info);background:var(--accent-soft);">
+      <div class="card-title" style="margin-bottom:4px;">
+        <span>✈ Travel Intelligence: ${ti.rollup_mode ? "ON — In-Trip Dining, Groceries & Rides Rolled into Travel" : "Tag-Only Mode — In-Trip Spend Kept in Base Categories"}</span>
+        <div style="display:flex;gap:6px;">
+          <button id="ti-toggle-spending" class="btn btn-sm btn-primary">${ti.rollup_mode ? "Switch to Base Food View" : "Roll Trip Spend into Travel"}</button>
+          <button class="btn btn-sm" data-jump="trips">Manage Trips (${ti.trips_count})</button>
+        </div>
+      </div>
+      <div class="kpi-sub">${ti.in_trip_tx_count} away-from-home transactions (${fmt(ti.in_trip_total, 2)}: Dining ${fmt(ti.in_trip_dining_total, 0)}, Groceries ${fmt(ti.in_trip_groceries_total, 0)}, Ubers ${fmt(ti.in_trip_uber_total || 0, 0)}, Local ${fmt(ti.in_trip_local_total, 0)}) across ${ti.trips_count} trips.</div>
+    </div>` : ""}
+    ${amz ? `<div class="card">
+      <div class="card-title">
+        <span>Amazon Order Breakdown (${amz.total_orders} Orders)</span>
+        <button class="btn btn-sm" data-ask="Analyze my Amazon spend breakdown via get_finance_summary(section='amazon') and highlight refund/optimization opportunities.">Ask Gemini</button>
+      </div>
+      <div class="kpi-sub" style="margin-bottom:8px;">Gross: ${fmt(amz.gross_amex, 2)} • Direct Refunds: ${fmt(amz.direct_refunds, 2)} • Net Before Points: ${fmt(amz.net_amex_before_pts, 2)}</div>
+      ${amz.buckets.map((b) => {
+        const w = (b.amount / Math.max(1, amz.net_amex_before_pts)) * 100;
+        return `<div class="bar-row"><div class="bar-head"><span><strong>${esc(b.name)}</strong></span><span class="mono">${fmt(b.amount, 2)} (${w.toFixed(0)}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${w}%;background:var(--chart-4)"></div></div><div class="kpi-sub">${esc(b.note)}</div></div>`;
+      }).join("")}
+    </div>` : ""}
+    ${d.tiers.map((t) => {
+      const mx = Math.max(...t.categories.map((c) => Math.abs(c.total)), 1);
+      return `<div class="card">
+        <div class="card-title"><span>${esc(t.tier)}</span><span class="mono">${fmt(t.total, 2)}</span></div>
+        ${t.categories.map((c) => `
+          <div class="bar-row">
+            <div class="bar-head">
+              <span><strong>${esc(c.name)}</strong> ${c.count ? `<span style="color:var(--tx-3)">(${c.count} txns)</span>` : ""}</span>
+              <div style="display:flex;gap:5px;align-items:center;">
+                <span class="mono"><strong>${fmt(c.total, 2)}</strong></span>
+                <button class="btn btn-sm" data-drill="${esc(c.name)}">Txns</button>
+                <button class="btn btn-sm" data-ask="Query my transactions in category '${c.name}' (${fmt(c.total, 2)}) using query_transactions, break down top merchants and monthly trend, and suggest savings.">Ask</button>
+              </div>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(c.total) / mx * 100)}%;background:${c.total < 0 ? "var(--c-success)" : "var(--chart-1)"}"></div></div>
+            <div class="kpi-sub">Bank: ${fmt(c.hsbc)} • AMEX: ${fmt(c.amex)} • Apple: ${fmt(c.apple)} • Other Cards: ${fmt(c.hsbc_cc)}</div>
+          </div>`).join("")}
+      </div>`;
+    }).join("")}
+  `;
+}
+
+function renderTrips(): string {
+  const d = state.data!;
+  const ti = d.travel_intel;
+  if (!ti) return `<div class="empty-state">Travel Intelligence data not available.</div>`;
+  const et = state.editingTrip || { name: "", destination: "", start_date: "", end_date: "", location_keywords: [], booking_keywords: [], notes: "" };
+
+  const tripForm = state.showTripForm ? `
+    <div class="card" style="background:var(--bg-1);border-color:var(--accent);">
+      <div class="card-title"><span>${et.id ? `Edit Trip (${esc(et.id)})` : "Add New Trip Window"}</span><button id="trip-form-close" class="btn btn-sm">Close</button></div>
+      <div class="form-grid">
+        <div class="field"><label>Trip Name</label><input id="tr-name" class="input" placeholder="e.g. Tokyo Spring Break" value="${esc(et.name || "")}" /></div>
+        <div class="field"><label>Destination</label><input id="tr-dest" class="input" placeholder="e.g. Tokyo & Kyoto, Japan" value="${esc(et.destination || "")}" /></div>
+        <div class="field"><label>Start Date (YYYY-MM-DD)</label><input id="tr-start" class="input" placeholder="2026-09-22" value="${esc(et.start_date || "")}" /></div>
+        <div class="field"><label>End Date (YYYY-MM-DD)</label><input id="tr-end" class="input" placeholder="2026-10-02" value="${esc(et.end_date || "")}" /></div>
+        <div class="field"><label>Location Keywords (comma-separated)</label><input id="tr-loc" class="input" placeholder="TOKYO, KYOTO, SHIBUYA" value="${esc((et.location_keywords || []).join(", "))}" /></div>
+        <div class="field"><label>Pre-Trip Booking Keywords (comma-separated)</label><input id="tr-book" class="input" placeholder="UNITED, BOOKING.COM, AIRBNB" value="${esc((et.booking_keywords || []).join(", "))}" /></div>
+      </div>
+      <div class="field" style="margin-top:8px;"><label>Notes</label><input id="tr-notes" class="input" placeholder="Optional notes" value="${esc(et.notes || "")}" /></div>
+      <div style="margin-top:10px;display:flex;justify-content:flex-end;"><button id="tr-save" class="btn btn-primary btn-sm">Save Trip &amp; Re-Run Travel Intelligence</button></div>
+    </div>` : "";
+
+  return `
+    <div class="grid-kpi">
+      <div class="card"><div class="kpi-label">Trips Tracked</div><div class="kpi-val">${ti.trips_count}</div><div class="kpi-sub">Date-window + location + passenger</div></div>
+      <div class="card"><div class="kpi-label">Flights, Hotels &amp; Rentals</div><div class="kpi-val">${fmt(ti.direct_travel_total)}</div><div class="kpi-sub">Airfare, lodging, rail &amp; insurance</div></div>
+      <div class="card"><div class="kpi-label">In-Trip Food &amp; Groceries</div><div class="kpi-val" style="color:var(--c-info)">${fmt(ti.in_trip_dining_total + ti.in_trip_groceries_total)}</div><div class="kpi-sub">Dining ${fmt(ti.in_trip_dining_total)} • Groceries ${fmt(ti.in_trip_groceries_total)}</div></div>
+      <div class="card"><div class="kpi-label">Travel Rides &amp; Local</div><div class="kpi-val" style="color:var(--c-warn)">${fmt((ti.in_trip_uber_total || 0) + ti.in_trip_local_total)}</div><div class="kpi-sub">Ubers/Transit ${fmt(ti.in_trip_uber_total || 0)} • Shops/Gas ${fmt(ti.in_trip_local_total)}</div></div>
+      <div class="card" style="border-color:var(--accent)"><div class="kpi-label" style="color:var(--accent)">True Combined Travel</div><div class="kpi-val">${fmt(ti.combined_travel_total)}</div><div class="kpi-sub">Rollup: <strong>${ti.rollup_mode ? "ON" : "OFF"}</strong> • Unassigned: ${ti.unassigned_travel_count}</div></div>
+    </div>
+
+    <div class="card" style="border-color:var(--c-info);background:var(--accent-soft);">
+      <div class="card-title" style="margin-bottom:4px;">
+        <span>Travel Intelligence Engine</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="ti-toggle" class="btn btn-sm btn-primary">${ti.rollup_mode ? "Rollup: ON (Click for Tag-Only)" : "Rollup: OFF (Click to Roll into Travel)"}</button>
+          <button class="btn btn-sm" data-drill-trip="IN_TRIP_RECLASSIFIED">In-Trip Food/Rides (${ti.in_trip_tx_count})</button>
+          ${ti.unassigned_travel_count > 0 ? `<button class="btn btn-sm" data-drill-trip="UNASSIGNED_TRAVEL">Unassigned Travel (${ti.unassigned_travel_count})</button>` : ""}
+          <button id="trip-add-open" class="btn btn-sm">+ Add Trip</button>
+          <button class="btn btn-sm" data-ask="Query get_finance_summary(section='trips'), analyze my travel spending across all trips, and save a Travel Spend Audit report via manage_workspace(action='save_report').">Generate Travel Report</button>
+        </div>
+      </div>
+      <div class="kpi-sub">Tags away-from-home restaurants, groceries, Uber/Lyft/Ola rides, and hotels while excluding home city keywords (${esc((d.workspace.home_city_keywords || []).join(", ") || "configure in Setup")}) and online orders.</div>
+    </div>
+
+    ${tripForm}
+
+    <div class="card">
+      <div class="card-title"><span>Trip-by-Trip True Cost Breakdown</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Trip &amp; Dates</th><th class="num">Flights</th><th class="num">Hotels</th><th class="num">Rental/Rail/Ins</th><th class="num">Rides</th><th class="num">Food/Groc</th><th class="num">Local</th><th class="num">True Total</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${ti.trips.map((tr) => `
+              <tr>
+                <td>
+                  <strong>✈ ${esc(tr.name)}</strong> <span class="badge badge-muted">${tr.tx_count}</span>
+                  <div class="kpi-sub">${esc(tr.start_date)} → ${esc(tr.end_date)} • ${esc(tr.destination)}</div>
+                  ${tr.notes ? `<div class="kpi-sub">${esc(tr.notes)}</div>` : ""}
+                </td>
+                <td class="num mono">${fmt(tr.airfare || 0, 0)}</td>
+                <td class="num mono">${fmt(tr.lodging || 0, 0)}</td>
+                <td class="num mono">${fmt(tr.rental_rail_ins || 0, 0)}</td>
+                <td class="num mono" style="color:var(--c-warn)">${fmt(tr.uber_transit || 0, 0)}</td>
+                <td class="num mono" style="color:var(--c-info)">${fmt((tr.in_trip_dining || 0) + (tr.in_trip_groceries || 0), 0)}</td>
+                <td class="num mono">${fmt(tr.in_trip_local || 0, 0)}</td>
+                <td class="num mono"><strong>${fmt(tr.total_spend, 2)}</strong></td>
+                <td style="white-space:nowrap;">
+                  <button class="btn btn-sm" data-drill-trip="${esc(tr.id)}">Txns</button>
+                  <button class="btn btn-sm" data-edit-trip="${esc(tr.id)}">Edit</button>
+                  <button class="btn btn-sm btn-danger" data-del-trip="${esc(tr.id)}">×</button>
+                </td>
+              </tr>`).join("") || `<tr><td colspan="9" class="empty-state">No trips detected yet — click "+ Add Trip" to define a trip window.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function subBadge(st: string): string {
+  switch (st) {
+    case "cancelled": return `<span class="badge badge-strike">Cancelled ✓</span>`;
+    case "paused": return `<span class="badge badge-purple">Paused ✓</span>`;
+    case "cancel_drafted": return `<span class="badge badge-purple">Cancel Drafted</span>`;
+    case "cancel_planned": return `<span class="badge badge-danger">Cancel Planned</span>`;
+    case "cut": return `<span class="badge badge-danger">Cut / Pause Now</span>`;
+    case "cancel_soon": return `<span class="badge badge-warn">Cancel Soon</span>`;
+    case "audit": return `<span class="badge badge-info">Audit / Review</span>`;
+    default: return `<span class="badge badge-ok">Keep</span>`;
+  }
+}
+
+function renderSubscriptions(): string {
+  const subs = state.data!.subscriptions;
+  const filtered = subs.filter((s) => {
+    if (state.subFilter === "actionable" && !["cut", "cancel_soon", "cancel_planned", "cancel_drafted"].includes(s.status)) return false;
+    else if (state.subFilter === "done" && !["cancelled", "paused"].includes(s.status)) return false;
+    else if (!["ALL", "actionable", "done"].includes(state.subFilter) && s.status !== state.subFilter) return false;
+    if (state.subSearch.trim()) {
+      const q = state.subSearch.toLowerCase();
+      return s.name.toLowerCase().includes(q) || s.card.toLowerCase().includes(q) || s.flag.toLowerCase().includes(q) || s.category.toLowerCase().includes(q);
+    }
+    return true;
+  });
+
+  const activeRun = subs.filter((s) => !["cancelled", "paused"].includes(s.status)).reduce((a, s) => a + s.run_rate_2027, 0);
+  const realizedSave = subs.filter((s) => ["cancelled", "paused"].includes(s.status)).reduce((a, s) => a + s.run_rate_2027, 0);
+  const queuedSave = subs.filter((s) => ["cut", "cancel_soon", "cancel_planned", "cancel_drafted"].includes(s.status)).reduce((a, s) => a + (s.savings || s.run_rate_2027), 0);
+
+  const addForm = state.showAddSub ? `
+    <div class="card" style="background:var(--bg-1);border-color:var(--accent);">
+      <div class="card-title"><span>Add Tracked Subscription</span><button id="sub-add-close" class="btn btn-sm">Close</button></div>
+      <div class="form-grid">
+        <div class="field"><label>Name</label><input id="ns-name" class="input" placeholder="e.g. Spotify Family" /></div>
+        <div class="field"><label>Card / Account</label><input id="ns-card" class="input" placeholder="e.g. AMEX Card" /></div>
+        <div class="field"><label>Annual Cost ($)</label><input id="ns-cost" type="number" class="input" placeholder="180" /></div>
+        <div class="field"><label>Category</label><input id="ns-cat" class="input" value="Streaming" /></div>
+        <div class="field"><label>Status</label><select id="ns-status" class="select"><option value="audit">Audit</option><option value="cut">Cut Now</option><option value="keep">Keep</option></select></div>
+        <div class="field"><label>Cancel Portal URL (optional)</label><input id="ns-url" class="input" placeholder="https://..." /></div>
+      </div>
+      <div style="margin-top:10px;display:flex;justify-content:flex-end;"><button id="ns-save" class="btn btn-primary btn-sm">Save Subscription</button></div>
+    </div>` : "";
+
+  const rows = filtered.map((s) => `
+    <tr>
+      <td>
+        <strong>${esc(s.name)}</strong>
+        <div class="kpi-sub">${esc(s.category)} • ${esc(s.card)} (${esc(s.freq)})</div>
+        ${s.notes ? `<div class="kpi-sub" style="color:var(--c-info)">Note: ${esc(s.notes)}</div>` : ""}
+      </td>
+      <td>${subBadge(s.status)}</td>
+      <td class="num"><strong>${fmt(s.run_rate_2027, 2)}</strong><div class="kpi-sub">YTD: ${fmt(s.actual_2026, 0)}</div></td>
+      <td><div>${esc(s.flag)}</div><div class="kpi-sub">${esc(s.cancel_method || s.action)}</div></td>
+      <td>
+        <div class="sub-actions">
+          <button class="btn btn-sm btn-danger" data-cancel-sub="${esc(s.id)}">Handle Cancel</button>
+          ${s.status !== "cancelled" ? `<button class="btn btn-sm btn-success" data-sub-status="${esc(s.id)}:cancelled">Mark Cancelled</button>` : `<button class="btn btn-sm" data-sub-status="${esc(s.id)}:keep">Restore</button>`}
+          ${s.cancel_url ? `<button class="btn btn-sm" data-open-url="${esc(s.cancel_url)}">Portal ↗</button>` : ""}
+        </div>
+      </td>
+    </tr>`).join("");
+
+  return `
+    <div class="grid-kpi">
+      <div class="card"><div class="kpi-label">Active Annual Run-Rate</div><div class="kpi-val">${fmt(activeRun)}</div><div class="kpi-sub">${subs.length} tracked subscriptions</div></div>
+      <div class="card"><div class="kpi-label">Realized Savings</div><div class="kpi-val" style="color:var(--c-success)">${fmt(realizedSave)}/yr</div><div class="kpi-sub">Marked Cancelled or Paused</div></div>
+      <div class="card"><div class="kpi-label">Queued to Cancel/Cut</div><div class="kpi-val" style="color:var(--c-warn)">${fmt(queuedSave)}/yr</div><div class="kpi-sub">Click "Handle Cancel" for portal or Gmail draft</div></div>
+    </div>
+    ${addForm}
+    <div class="card">
+      <div class="filters" style="margin-bottom:10px;">
+        <input id="sub-search" class="input" style="min-width:200px;flex:1;" placeholder="Search subscriptions, cards, price hikes..." value="${esc(state.subSearch)}" />
+        ${[
+          ["ALL", `All (${subs.length})`],
+          ["actionable", `To Cancel (${subs.filter((s) => ["cut", "cancel_soon", "cancel_planned", "cancel_drafted"].includes(s.status)).length})`],
+          ["audit", `Audit (${subs.filter((s) => s.status === "audit").length})`],
+          ["done", `Cancelled/Paused (${subs.filter((s) => ["cancelled", "paused"].includes(s.status)).length})`],
+          ["keep", `Keep (${subs.filter((s) => s.status === "keep" || s.status === "essential").length})`],
+        ].map(([k, l]) => `<button class="btn btn-sm ${state.subFilter === k ? "btn-primary" : ""}" data-subfilter="${k}">${l}</button>`).join("")}
+        <button id="sub-add-open" class="btn btn-sm">+ Add Sub</button>
+        <button class="btn btn-sm btn-primary" data-ask="Review all subscriptions marked 'cut', 'cancel_soon', or 'cancel_planned' via get_finance_summary(section='subscriptions'), draft any cancellation emails or call scripts, and save a Cancellation Playbook using manage_workspace(action='save_report').">Gemini Cancel Batch</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Subscription</th><th>Status</th><th class="num">Annual/yr</th><th>Audit Finding &amp; Cancellation Info</th><th>Cancellation Workflow</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="5" class="empty-state">No matching subscriptions</td></tr>`}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderTransactions(): string {
+  const d = state.data!;
+  const f = state.txFilters;
+  const res = state.txResult || d.initialTransactions;
+  const months = ["ALL", ...d.monthly.map((m) => m.ym)];
+  const sources = ["ALL", ...(d.facets.sources || [])];
+  const members = ["ALL", ...(d.facets.members || [])];
+
+  const topM = (res.top_merchants || []).slice(0, 6).map((m) => `<span class="badge badge-muted">${esc(m.merchant.slice(0, 26))} (${m.count}x: ${fmt(m.total, 0)})</span>`).join(" ");
+
+  const rows = (res.transactions || []).map((t) => `
+    <tr>
+      <td class="mono" style="white-space:nowrap">${esc(t.date)}</td>
+      <td>
+        <strong>${esc(t.canonical_merchant)}</strong>
+        ${t.trip_name ? ` <span class="badge badge-info">✈ ${esc(t.trip_name)}</span>` : ""}
+        ${t.classification_source === "unmapped" ? ` <span class="badge badge-danger">Needs LLM</span>` : t.classification_source === "rule" ? ` <span class="badge badge-ok">Rule</span>` : ""}
+        ${(t.tags || []).filter((tg) => tg !== "travel-trip" && tg !== "needs-llm-review").slice(0, 2).map((tg) => ` <span class="badge badge-muted">#${esc(tg)}</span>`).join("")}
+        ${t.canonical_merchant !== t.raw_merchant ? `<div class="kpi-sub">Raw: ${esc(t.raw_merchant)}</div>` : ""}
+        ${t.passenger ? `<div class="kpi-sub">Passenger: <strong>${esc(t.passenger)}</strong></div>` : ""}
+        ${t.foreign_spend ? `<div class="kpi-sub">FX: ${esc(t.foreign_spend)}</div>` : ""}
+        ${t.uber_zip ? `<div class="kpi-sub">Ride ZIP: ${esc(t.uber_zip)}</div>` : ""}
+      </td>
+      <td>${esc(t.account)}<div class="kpi-sub">${esc(t.who)}</div></td>
+      <td>
+        <div>${esc(t.category)} ${t.overridden ? `<span class="badge badge-purple">Edited</span>` : ""}</div>
+        <div class="kpi-sub">${t.reclassified_to_travel && t.base_category ? `Base: ${esc(t.base_category)}` : esc(t.tier)}</div>
+      </td>
+      <td class="num mono" style="color:${t.flow === "inflow" || t.amount < 0 ? "var(--c-success)" : "var(--tx-1)"}"><strong>${t.flow === "inflow" ? "+" : ""}${fmt(t.amount, 2)}</strong>${t.flow === "inflow" ? `<div class="kpi-sub" style="color:var(--c-success)">Inflow</div>` : ""}</td>
+      <td><button class="btn btn-sm" data-recat-id="${esc(t.id)}">Categorize</button></td>
+    </tr>`).join("");
+
+  const hasPrev = f.offset > 0;
+  const hasNext = f.offset + res.returned_count < res.total_count;
+
+  return `
+    <div class="card">
+      <div class="filters">
+        <input id="tx-search" class="input" style="min-width:190px;flex:1;" placeholder="Search merchant, category, tag, date..." value="${esc(f.search)}" />
+        <select id="tx-flow" class="select">
+          <option value="spend" ${f.flow === "spend" ? "selected" : ""}>Purchases &amp; Credits</option>
+          <option value="inflow" ${f.flow === "inflow" ? "selected" : ""}>Income / Inflows</option>
+          <option value="credit" ${f.flow === "credit" ? "selected" : ""}>Refunds &amp; Credits Only</option>
+          <option value="ALL" ${f.flow === "ALL" ? "selected" : ""}>All Cash Flows</option>
+        </select>
+        <select id="tx-source" class="select">${sources.map((s) => `<option value="${esc(s)}" ${f.source === s ? "selected" : ""}>${s === "ALL" ? "All Sources" : esc(s)}</option>`).join("")}</select>
+        <select id="tx-who" class="select">${members.map((m) => `<option value="${esc(m)}" ${f.who === m ? "selected" : ""}>${m === "ALL" ? "All Members" : esc(m)}</option>`).join("")}</select>
+        <select id="tx-month" class="select">${months.map((m) => `<option value="${m}" ${f.month === m ? "selected" : ""}>${m === "ALL" ? "All Months" : m}</option>`).join("")}</select>
+        <select id="tx-cat" class="select" style="max-width:210px;">
+          <option value="ALL" ${f.category === "ALL" ? "selected" : ""}>All Categories</option>
+          ${d.facets.categories.map((c) => `<option value="${esc(c)}" ${f.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+        </select>
+        <select id="tx-trip" class="select" style="max-width:185px;">
+          <option value="ALL" ${f.trip === "ALL" ? "selected" : ""}>All Trips &amp; Home</option>
+          <option value="ANY_TRIP" ${f.trip === "ANY_TRIP" ? "selected" : ""}>✈ Any Trip</option>
+          <option value="IN_TRIP_RECLASSIFIED" ${f.trip === "IN_TRIP_RECLASSIFIED" ? "selected" : ""}>✈ In-Trip Food/Rides</option>
+          <option value="UNASSIGNED_TRAVEL" ${f.trip === "UNASSIGNED_TRAVEL" ? "selected" : ""}>⚠ Unassigned Travel</option>
+          <option value="HOME_ONLY" ${f.trip === "HOME_ONLY" ? "selected" : ""}>🏠 At Home Only</option>
+          ${(d.travel_intel?.trips || []).map((tr) => `<option value="${esc(tr.id)}" ${f.trip === tr.id ? "selected" : ""}>✈ ${esc(tr.name)}</option>`).join("")}
+        </select>
+        <select id="tx-tag" class="select" style="max-width:155px;">
+          <option value="ALL" ${f.tag === "ALL" ? "selected" : ""}>All Tags</option>
+          ${(d.facets.tags || []).map((tg) => `<option value="${esc(tg)}" ${f.tag === tg ? "selected" : ""}>#${esc(tg)}</option>`).join("")}
+        </select>
+        <select id="tx-cls" class="select">
+          <option value="ALL" ${f.classification_status === "ALL" ? "selected" : ""}>All Classifiers</option>
+          <option value="unmapped" ${f.classification_status === "unmapped" ? "selected" : ""}>🤖 Unmapped (Needs LLM)</option>
+          <option value="rule" ${f.classification_status === "rule" ? "selected" : ""}>Merchant Rule</option>
+          <option value="deterministic" ${f.classification_status === "deterministic" ? "selected" : ""}>Deterministic</option>
+          <option value="manual" ${f.classification_status === "manual" ? "selected" : ""}>Manual Override</option>
+        </select>
+        <select id="tx-sort" class="select">
+          <option value="date_desc" ${f.sort === "date_desc" ? "selected" : ""}>Newest First</option>
+          <option value="amount_desc" ${f.sort === "amount_desc" ? "selected" : ""}>Largest First</option>
+          <option value="amount_asc" ${f.sort === "amount_asc" ? "selected" : ""}>Credits / Smallest</option>
+          <option value="date_asc" ${f.sort === "date_asc" ? "selected" : ""}>Oldest First</option>
+        </select>
+        <button id="tx-reset" class="btn btn-sm">Reset</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd-2);">
+        <div>
+          <strong>${res.total_count.toLocaleString()}</strong> matched •
+          ${(res.inflow_count ?? 0) > 0 && (res.outflow_count ?? 0) > 0
+            ? `Spend: <strong class="mono">${fmt(res.outflow_total ?? 0, 2)}</strong> • Inflows: <strong class="mono" style="color:var(--c-success)">+${fmt(res.inflow_total ?? 0, 2)}</strong> • Net Cash Flow: <strong class="mono">${fmt(res.net_cashflow ?? 0, 2)}</strong>`
+            : (res.inflow_count ?? 0) > 0
+              ? `Total Inflows: <strong class="mono" style="color:var(--c-success)">+${fmt(res.inflow_total ?? res.total_amount, 2)}</strong>`
+              : `Net Spend: <strong class="mono">${fmt(res.outflow_total ?? res.total_amount, 2)}</strong>`}
+          ${state.txLoading ? `<span class="badge badge-info" style="margin-left:6px;">Querying...</span>` : ""}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="tx-attach" class="btn btn-sm">Attach Slice to Gemini</button>
+          <button id="tx-ask" class="btn btn-sm btn-primary">Ask Gemini About Slice</button>
+        </div>
+      </div>
+
+      ${topM ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;"><span class="kpi-sub">Top in slice:</span> ${topM}</div>` : ""}
+
+      <div class="table-wrap" style="margin-top:10px;max-height:480px;overflow-y:auto;">
+        <table>
+          <thead><tr><th>Date</th><th>Merchant</th><th>Account</th><th>Category &amp; Tier</th><th class="num">Amount</th><th>Edit</th></tr></thead>
+          <tbody>${rows || `<tr><td colspan="6" class="empty-state">No matching transactions</td></tr>`}</tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+        <span class="kpi-sub">Showing ${res.total_count === 0 ? 0 : f.offset + 1}–${f.offset + res.returned_count} of ${res.total_count}</span>
+        <div style="display:flex;gap:6px;">
+          <button id="tx-prev" class="btn btn-sm" ${hasPrev ? "" : "disabled"}>Prev</button>
+          <button id="tx-next" class="btn btn-sm" ${hasNext ? "" : "disabled"}>Next</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderMerchants(): string {
+  const d = state.data!;
+  const q = state.merchantSearch.trim().toLowerCase();
+  const rules = d.merchant_rules;
+  const unmapped = d.unmapped_merchants || [];
+  const rawList = d.top_merchants.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.canonical_merchant.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
+  const unmappedList = unmapped.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.unmasked_merchant.toLowerCase().includes(q));
+  const er = state.editingRule || { pattern: "", match_mode: "substring", canonical_name: "", tier: "1. Core Household Living", category: d.facets.categories[0] || "", is_subscription: false, notes: "" };
+
+  return `
+    <div class="card">
+      <div class="card-title">
+        <span>${er.id ? `Edit Merchant Rule (${esc(er.id)})` : "Create Merchant Mapping Rule (Substring or Regex)"}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to review all unmapped/ambiguous merchants. Use regex rules (match_mode='regex') whenever raw strings contain rotating transaction IDs (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+'), and save them in batch using manage_merchant_mapping(action='batch_save', rules=[...]).">🤖 Auto-Classify Unmapped (${unmapped.length}) with Gemini</button>
+          ${er.id ? `<button id="mr-clear" class="btn btn-sm">New Rule</button>` : ""}
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Match Mode</label>
+          <select id="mr-mode" class="select">
+            <option value="substring" ${(er.match_mode || "substring") === "substring" ? "selected" : ""}>Substring (Case-Insensitive)</option>
+            <option value="regex" ${er.match_mode === "regex" ? "selected" : ""}>Regex (Regular Expression)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Pattern (e.g. <code>ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+</code>)</label>
+          <input id="mr-pat" class="input mono" placeholder="Substring or Regex pattern..." value="${esc(er.pattern || "")}" />
+        </div>
+        <div class="field"><label>Clean Canonical Name</label><input id="mr-name" class="input" placeholder="e.g. Eastman Credit Union" value="${esc(er.canonical_name || "")}" /></div>
+        <div class="field"><label>Target Tier (optional)</label>
+          <select id="mr-tier" class="select">
+            <option value="">(Keep Existing Tier)</option>
+            ${d.facets.tiers.filter((t) => !t.startsWith("0.")).map((t) => `<option value="${esc(t)}" ${er.tier === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>Target Category (optional)</label>
+          <select id="mr-cat" class="select">
+            <option value="">(Keep Existing Category)</option>
+            ${d.facets.categories.map((c) => `<option value="${esc(c)}" ${er.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>Notes</label><input id="mr-notes" class="input" placeholder="e.g. Mortgage payment with rotating ref ID" value="${esc(er.notes || "")}" /></div>
+      </div>
+      <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;"><input id="mr-sub" type="checkbox" ${er.is_subscription ? "checked" : ""} /> Recurring Subscription</label>
+        <button id="mr-save" class="btn btn-primary btn-sm">Save Rule &amp; Recompute</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>Active Rules (${rules.length})</span><span class="kpi-sub">Deterministic Stage 1 (Substring &amp; Regex)</span></div>
+        <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>Pattern → Canonical</th><th>Assigned Category</th><th class="num">Matches</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${rules.map((r) => `<tr>
+                <td>
+                  <span class="badge ${r.match_mode === "regex" ? "badge-purple" : "badge-muted"}">${r.match_mode === "regex" ? "REGEX" : "SUBSTR"}</span>
+                  <strong class="mono">${esc(r.pattern)}</strong> → <strong>${esc(r.canonical_name)}</strong>
+                  ${r.notes ? `<div class="kpi-sub">${esc(r.notes)}</div>` : ""}
+                </td>
+                <td>${esc(r.category || "(Keep existing)")}<div class="kpi-sub">${esc(r.tier || "")}</div></td>
+                <td class="num mono">${r.match_count}x<div class="kpi-sub">${fmt(r.match_total, 0)}</div></td>
+                <td style="white-space:nowrap;">
+                  <button class="btn btn-sm" data-edit-rule="${esc(r.id)}">Edit</button>
+                  <button class="btn btn-sm btn-danger" data-del-rule="${esc(r.id)}">×</button>
+                </td>
+              </tr>`).join("") || `<tr><td colspan="4" class="empty-state">No custom rules yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="btn btn-sm ${state.merchantListMode === "unmapped" ? "btn-primary" : ""}" data-mlist="unmapped">🤖 Unmapped Queue (${unmapped.length})</button>
+            <button class="btn btn-sm ${state.merchantListMode === "all" ? "btn-primary" : ""}" data-mlist="all">Top Raw (${rawList.length})</button>
+          </div>
+          <input id="mr-search" class="input" style="width:160px;" placeholder="Filter..." value="${esc(state.merchantSearch)}" />
+        </div>
+        <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>Raw Statement String</th><th>Status / Category</th><th class="num">Total</th><th>Map</th></tr></thead>
+            <tbody>
+              ${state.merchantListMode === "unmapped"
+                ? (unmappedList.map((m) => `<tr>
+                    <td><div class="mono" style="font-size:11px;">${esc(m.raw_merchant)}</div><div class="kpi-sub">Unmasked: ${esc(m.unmasked_merchant)} • ${m.accounts.join(", ")}</div></td>
+                    <td><span class="badge badge-danger">Needs LLM / Rule</span><div class="kpi-sub">${m.sample_dates.join(", ")}</div></td>
+                    <td class="num mono">${fmt(m.total, 0)}<div class="kpi-sub">${m.count}x</div></td>
+                    <td><button class="btn btn-sm" data-prefill-unmapped="${esc(m.raw_merchant)}">Map</button></td>
+                  </tr>`).join("") || `<tr><td colspan="4" class="empty-state">🎉 Zero unmapped merchants — 100% categorized!</td></tr>`)
+                : rawList.map((m) => `<tr>
+                    <td><div class="mono" style="font-size:11px;">${esc(m.raw_merchant)}</div><div class="kpi-sub">${m.mapped_by_rule ? `<span class="badge badge-ok">→ ${esc(m.canonical_merchant)}</span>` : m.classification_source || "deterministic"} • ${m.sources.join(", ")}</div></td>
+                    <td>${esc(m.category)}</td>
+                    <td class="num mono">${fmt(m.total, 0)}<div class="kpi-sub">${m.count}x</div></td>
+                    <td><button class="btn btn-sm" data-prefill-raw="${esc(m.raw_merchant)}">Map</button></td>
+                  </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderReports(): string {
+  const d = state.data!;
+  const reports = d.llm_reports;
+  if (!state.selectedReportId && reports.length) state.selectedReportId = reports[0].id;
+  const active = reports.find((r) => r.id === state.selectedReportId) || reports[0];
+
+  const templates = [
+    ["Monthly Spend Deep-Dive", "Using get_finance_summary(section='monthly') and query_transactions, write a concise Monthly Spend Deep-Dive explaining our highest-spend months and save it via manage_workspace(action='save_report')."],
+    ["Annual Household Budget", "Create a realistic monthly & annual household budget based on my core living categories via get_finance_summary(section='tiers') and save it via manage_workspace(action='save_report')."],
+    ["Travel Spend Audit", "Analyze all detected trips via get_finance_summary(section='trips'), comparing flights, hotels, travel rides, and in-trip dining/groceries, and save a Travel Audit via manage_workspace(action='save_report')."],
+    ["Subscription Optimization", "Review all tracked subscriptions via get_finance_summary(section='subscriptions'), flag price hikes and idle services, and save an actionable Cancellation Playbook via manage_workspace(action='save_report')."],
+  ];
+
+  return `
+    <div class="card">
+      <div class="card-title">
+        <span>Generate New LLM Summary Report with Gemini</span>
+        <span class="kpi-sub">Saved inside the app &amp; exported as Markdown to your Analyses Folder</span>
+      </div>
+      <div class="chips">${templates.map(([lbl, prm]) => `<button class="btn btn-sm" data-ask="${esc(prm)}">✨ ${esc(lbl)}</button>`).join("")}</div>
+    </div>
+    <div class="grid-2" style="grid-template-columns: minmax(260px, 1fr) minmax(360px, 2fr);">
+      <div class="card">
+        <div class="card-title"><span>Saved LLM Reports (${reports.length})</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${reports.map((r) => `
+            <div class="sim-row" style="flex-direction:column;align-items:flex-start;gap:4px;${active?.id === r.id ? "border-color:var(--accent);background:var(--accent-soft);" : ""}" data-select-rpt="${esc(r.id)}">
+              <div style="display:flex;width:100%;justify-content:space-between;gap:6px;">
+                <strong>${esc(r.title)}</strong>
+                <span class="badge badge-muted">${esc(r.report_type)}</span>
+              </div>
+              <div class="kpi-sub">${esc(r.created_at)} • ${esc(r.summary.slice(0, 110))}...</div>
+            </div>`).join("")}
+        </div>
+      </div>
+      <div class="card">
+        ${active ? `
+          <div class="card-title">
+            <div>
+              <div style="font-size:15px;font-weight:700;">${esc(active.title)}</div>
+              <div class="kpi-sub">${esc(active.report_type)} • ${esc(active.created_at)} • ${active.tags.map((tg) => `#${esc(tg)}`).join(" ")}</div>
+            </div>
+            <button class="btn btn-sm btn-primary" data-ask="Based on the saved report '${active.title}', help me execute the highest-impact action item first.">Discuss with Gemini</button>
+          </div>
+          <div class="report-body" style="padding-top:8px;border-top:1px solid var(--bd-2);">${renderSimpleMarkdown(active.markdown)}</div>
+        ` : `<div class="empty-state">No reports saved yet.</div>`}
+      </div>
+    </div>
+  `;
+}
+
+function renderOptimizer(): string {
+  const d = state.data!;
+  let minSave = 0, maxSave = 0;
+  for (const l of d.levers) {
+    if (state.leverState[l.id]) { minSave += l.min; maxSave += l.max; }
+  }
+  const baseBurn = d.kpis.core_living;
+  return `
+    <div class="grid-kpi">
+      <div class="card"><div class="kpi-label">Selected Annual Savings</div><div class="kpi-val" style="color:var(--c-success)">${fmt(minSave)} – ${fmt(maxSave)}</div><div class="kpi-sub">Projected annualized savings</div></div>
+      <div class="card"><div class="kpi-label">Projected Core Living</div><div class="kpi-val">${fmt(Math.max(0, baseBurn - maxSave))} – ${fmt(Math.max(0, baseBurn - minSave))}</div><div class="kpi-sub">Down from ${fmt(baseBurn)}/yr</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>Savings Simulator</span><button id="sim-ask" class="btn btn-sm btn-primary">Save Plan via Gemini</button></div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${d.levers.map((l) => `<label class="sim-row"><div style="display:flex;align-items:center;gap:8px;"><input type="checkbox" data-lever="${l.id}" ${state.leverState[l.id] ? "checked" : ""} /><span><strong>${esc(l.name)}</strong> <span class="badge badge-muted">${esc(l.group)}</span></span></div><span class="mono" style="color:var(--c-success);font-weight:700;white-space:nowrap;">${l.min === l.max ? fmt(l.min) : `${fmt(l.min)}–${fmt(l.max)}`}</span></label>`).join("") || `<div class="empty-state">No savings levers yet — ask Gemini to generate optimization opportunities.</div>`}
+        </div>
+      </div>
+      ${d.amex_perks?.length ? `<div class="card">
+        <div class="card-title"><span>Card Perks Audit</span></div>
+        ${d.amex_perks.map((p) => {
+          const pct = Math.min(100, (p.claimed / Math.max(1, p.allowance)) * 100);
+          const col = p.status === "maximized" ? "var(--c-success)" : p.status === "leak" ? "var(--c-danger)" : "var(--c-warn)";
+          return `<div class="bar-row"><div class="bar-head"><span><strong>${esc(p.perk)}</strong></span><span class="mono">${fmt(p.claimed, 2)} / ${fmt(p.allowance, 2)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div><div class="kpi-sub">${esc(p.note)}</div></div>`;
+        }).join("")}
+      </div>` : `<div class="card"><div class="card-title"><span>AI Optimization Suggestions</span></div><p class="kpi-sub">Click <strong>Save Plan via Gemini</strong> or ask Gemini to audit your card perks, high-fee cards, and duplicate subscriptions.</p></div>`}
+    </div>
+  `;
+}
+
+function renderAlerts(): string {
+  const alerts = state.data!.alerts;
+  return `<div class="card"><div class="card-title"><span>Action Checklist (${alerts.length} Items — Persisted)</span></div><div style="display:flex;flex-direction:column;gap:9px;">
+    ${alerts.map((a) => {
+      const done = Boolean(state.doneAlerts[a.id]);
+      const sevBadge = a.severity === "critical" ? `<span class="badge badge-danger">CRITICAL • ${esc(a.deadline)}</span>` : a.severity === "high" ? `<span class="badge badge-warn">HIGH • ${esc(a.deadline)}</span>` : `<span class="badge badge-info">ACTION • ${esc(a.deadline)}</span>`;
+      return `<div class="alert-card ${a.severity} ${done ? "done" : ""}">
+        <input type="checkbox" data-alert="${a.id}" ${done ? "checked" : ""} style="margin-top:3px;" />
+        <div style="flex:1;min-width:0;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:center;"><strong>${esc(a.title)}</strong><div style="display:flex;gap:6px;align-items:center;">${sevBadge}${a.amount ? `<span class="mono"><strong>${fmt(a.amount, 0)}</strong></span>` : ""}</div></div>
+          <div class="kpi-sub" style="margin-top:4px;font-size:12px;color:var(--tx-2);">${esc(a.detail)}</div>
+          <div style="margin-top:8px;"><button class="btn btn-sm" data-ask="Help me resolve this item: '${a.title}'. ${a.detail}">Ask Gemini</button></div>
+        </div>
+      </div>`;
+    }).join("") || `<div class="empty-state">No open alerts!</div>`}
+  </div></div>`;
+}
+
+function renderSetup(): string {
+  const d = state.data!;
+  const w = d.workspace;
+  const cs = d.classification_stats;
+  const repoUrl = d.meta.github_repo_url || "https://github.com/anujjamwal/household-finance-workbench";
+  const issuesUrl = d.meta.github_issues_url || `${repoUrl}/issues/new`;
+
+  return `
+    <div class="card" style="border-color:var(--accent);">
+      <div class="card-title">
+        <span>⚙ Workspace Folders &amp; Statement Reprocessing</span>
+        <span class="badge ${d.meta.is_demo ? "badge-warn" : "badge-ok"}">${d.meta.is_demo ? "Demo Dataset Active" : "Local Statements Active"}</span>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Statements Folder Path (CSV exports from AMEX, Apple Card, HSBC, Chase, etc.)</label>
+          <input id="ws-stmt" class="input mono" placeholder="/Users/you/Documents/Finance/Statements" value="${esc(w.statements_dir || "")}" />
+        </div>
+        <div class="field">
+          <label>Analyses Output Folder Path (processed datasets &amp; Markdown reports)</label>
+          <input id="ws-anal" class="input mono" placeholder="/Users/you/Documents/Finance/Analyses" value="${esc(w.analyses_dir || "")}" />
+        </div>
+        <div class="field">
+          <label>Home City / Region Keywords (comma-separated, excluded from away-from-home travel)</label>
+          <input id="ws-home" class="input" placeholder="SEATTLE, BELLEVUE, WA" value="${esc((w.home_city_keywords || []).join(", "))}" />
+        </div>
+        <div class="field">
+          <label>Home ZIP Codes (comma-separated, keeps local Uber/Lyft rides out of Travel)</label>
+          <input id="ws-zips" class="input mono" placeholder="98101, 98102, 98004" value="${esc((w.home_zips || []).join(", "))}" />
+        </div>
+      </div>
+      <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="ws-save" class="btn btn-sm btn-primary">Save Workspace Settings</button>
+          <button id="ws-reprocess" class="btn btn-sm btn-success" ${state.reprocessing ? "disabled" : ""}>${state.reprocessing ? "Reprocessing..." : "🔄 Reprocess Statements Now"}</button>
+          <button id="ws-toggle-demo" class="btn btn-sm">${w.use_demo_data ? "Switch to Local Dataset" : "Load Synthetic Demo Data"}</button>
+        </div>
+        ${w.last_reprocessed_at ? `<span class="kpi-sub">Last reprocessed: ${esc(w.last_reprocessed_at.slice(0, 19).replace("T", " "))} (${(w.last_reprocess_files || []).length} CSVs)</span>` : ""}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>🔌 Connected Plugins (Gmail &amp; Google Drive Backup)</span></div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="padding:10px;border:1px solid var(--bd-2);border-radius:8px;background:var(--bg-1);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:13px;">
+                <input id="ws-gmail" type="checkbox" ${w.enable_gmail ? "checked" : ""} />
+                <span>✉️ Gmail Plugin Integration</span>
+              </label>
+              <button class="btn btn-sm" data-ask="Check list_plugin_accounts to verify if my Gmail plugin is connected. If not, show me how to sign in or add the official Gmail plugin (antigravity-plugins-official/plugin/gmail) so Household Finance can verify receipts, travel bookings, and draft cancellation emails.">Check / Connect Gmail</button>
+            </div>
+            <div class="kpi-sub" style="margin-top:6px;">Uses the existing Antigravity <strong>Gmail</strong> plugin (read-only search + draft-only cancellations) to unmask cryptic PayPal/Amazon charges, confirm hotel/flight dates, and draft cancellation emails.</div>
+          </div>
+
+          <div style="padding:10px;border:1px solid var(--bd-2);border-radius:8px;background:var(--bg-1);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:13px;">
+                <input id="ws-gdrive" type="checkbox" ${w.enable_gdrive_backup ? "checked" : ""} />
+                <span>☁️ Google Drive Backup (Optional)</span>
+              </label>
+              <button class="btn btn-sm btn-primary" data-ask="I want to back up my Household Finance analyses and merchant rules to Google Drive folder '${w.gdrive_backup_folder || "Household Finance Backups"}'. First check if the official Google Drive plugin (antigravity-plugins-official/plugin/gdrive) is installed & signed in; if not, show me its marketplace card so I can add it, otherwise upload my processed dataset, overrides, and Markdown reports from my Analyses folder ('${w.analyses_dir || "plugin data"}').">Backup to Drive</button>
+            </div>
+            <div class="field" style="margin-top:8px;">
+              <label>Google Drive Backup Folder Name</label>
+              <input id="ws-gdrive-folder" class="input" value="${esc(w.gdrive_backup_folder || "Household Finance Backups")}" />
+            </div>
+            <div class="kpi-sub" style="margin-top:4px;">When allowed, backs up your processed <code>audit_dataset.json</code>, <code>user_overrides.json</code>, and saved Markdown reports via the official Google Drive plugin.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⚡ Two-Stage Categorization Pipeline</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="sim-row" style="cursor:default;">
+            <div><strong>Stage 1 — Deterministic Engine &amp; Rules (0 Tokens)</strong><div class="kpi-sub">Vendor unmasking, Regex/Substring merchant rules, card categories &amp; travel clustering</div></div>
+            <span class="badge badge-ok">${cs.rule_count + cs.deterministic_count} txns</span>
+          </div>
+          <div class="sim-row" style="cursor:default;">
+            <div><strong>Stage 2 — LLM / Manual Classification Queue</strong><div class="kpi-sub">Cryptic PayPal, checks, and obscure local vendors not matched deterministically</div></div>
+            <span class="badge ${cs.unmapped_count > 0 ? "badge-danger" : "badge-ok"}">${cs.unmapped_count} unmapped (${fmt(cs.unmapped_total, 0)})</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to inspect all unmapped merchants. ${w.enable_gmail ? "If any merchant is cryptic (like PayPal or Check #), search Gmail receipts to identify it. " : ""}Then save reusable Substring or Regex rules via manage_merchant_mapping(action='batch_save', rules=[...]) so future reprocesses classify them deterministically.">🤖 Classify Unmapped with Gemini</button>
+            <button class="btn btn-sm" data-drill-unmapped="1">View Unmapped Txns</button>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd-2);">
+          <div class="card-title" style="margin-bottom:6px;"><span>🐙 Open Source &amp; GitHub Issues</span></div>
+          <div class="kpi-sub" style="margin-bottom:8px;">Found a bug, a missing bank CSV parser, or want to suggest a feature? Submit an issue directly on GitHub:</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" data-open-url="${esc(repoUrl)}">GitHub Repository ↗</button>
+            <button class="btn btn-sm btn-danger" data-open-url="${esc(issuesUrl)}">Submit Issue on GitHub ↗</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderModals(): string {
+  if (state.cancelModalSub) {
+    const s = state.cancelModalSub;
+    return `<div class="modal-backdrop" id="modal-bg"><div class="modal-card">
+      <div class="card-title" style="margin:0;"><span>Handle Cancellation: ${esc(s.name)}</span><button id="modal-close" class="btn btn-sm">×</button></div>
+      <div class="kpi-sub">${esc(s.card)} • <strong>${fmt(s.run_rate_2027, 2)}/yr</strong> • Current: ${subBadge(s.status)}</div>
+      <div style="padding:10px;border-radius:8px;background:var(--bg-2);font-size:12px;">
+        <div><strong>Audit Flag:</strong> ${esc(s.flag)}</div>
+        <div style="margin-top:4px;"><strong>How to Cancel / Pause:</strong> ${esc(s.cancel_method || s.action)}</div>
+      </div>
+      <div class="field"><label>Cancellation Workflow Status</label>
+        <select id="cm-status" class="select">
+          ${[
+            ["cancel_planned", "Cancel Planned"],
+            ["cancel_drafted", "Cancellation Email / Script Drafted"],
+            ["paused", "Paused (Preserve Credits)"],
+            ["cancelled", "Cancelled ✓ (Savings Realized)"],
+            ["audit", "Needs Audit"],
+            ["keep", "Keep Active"],
+          ].map(([v, l]) => `<option value="${v}" ${s.status === v ? "selected" : ""}>${l}</option>`).join("")}
+        </select>
+      </div>
+      <div class="field"><label>Notes / Confirmation #</label><input id="cm-notes" class="input" placeholder="e.g. Confirmation #12345" value="${esc(s.notes || "")}" /></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:4px;">
+        <div style="display:flex;gap:6px;">
+          ${s.cancel_url ? `<button id="cm-portal" class="btn btn-sm">Open Cancel Portal ↗</button>` : ""}
+          <button id="cm-gmail" class="btn btn-sm btn-primary">Draft Cancel Email / Script on Gemini</button>
+        </div>
+        <button id="cm-save" class="btn btn-sm btn-success">Save Status</button>
+      </div>
+    </div></div>`;
+  }
+
+  if (state.recatModalTxn) {
+    const t = state.recatModalTxn;
+    const d = state.data!;
+    return `<div class="modal-backdrop" id="modal-bg"><div class="modal-card">
+      <div class="card-title" style="margin:0;"><span>Categorize Purchase (${esc(t.id)})</span><button id="modal-close" class="btn btn-sm">×</button></div>
+      <div style="padding:10px;border-radius:8px;background:var(--bg-2);font-size:12px;">
+        <div><strong>${esc(t.canonical_merchant)}</strong> (${fmt(t.amount, 2)} on ${esc(t.date)})</div>
+        <div class="kpi-sub">Raw Statement: <span class="mono">${esc(t.raw_merchant)}</span> • ${esc(t.account)}</div>
+      </div>
+      <div class="field"><label>Clean Merchant Name</label><input id="rc-name" class="input" value="${esc(t.canonical_merchant)}" /></div>
+      <div class="field"><label>Tier</label>
+        <select id="rc-tier" class="select">${d.facets.tiers.filter((x) => !x.startsWith("0.")).map((x) => `<option value="${esc(x)}" ${t.tier === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+      </div>
+      <div class="field"><label>Category (pick existing or type custom below)</label>
+        <select id="rc-cat" class="select">${d.facets.categories.map((x) => `<option value="${esc(x)}" ${t.category === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+      </div>
+      <div class="field"><label>Or Custom New Category Name</label><input id="rc-custom" class="input" placeholder="Leave blank to use dropdown above" /></div>
+      <div class="field"><label>✈ Trip / Travel Intelligence Tag</label>
+        <select id="rc-trip" class="select">
+          <option value="AUTO">Auto-Detect (${t.trip_name ? `Matched: ${esc(t.trip_name)}` : "At Home"})</option>
+          <option value="NONE">🏠 Force At Home (Exclude from Travel)</option>
+          ${(d.travel_intel?.trips || []).map((tr) => `<option value="${esc(tr.id)}" ${t.trip_id === tr.id ? "selected" : ""}>✈ ${esc(tr.name)} (${tr.start_date})</option>`).join("")}
+        </select>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
+        <input id="rc-all" type="checkbox" ${t.trip_id ? "" : "checked"} />
+        <span><strong>Apply to ALL purchases matching "${esc(t.raw_merchant)}"</strong> (creates Merchant Rule)</span>
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;"><button id="rc-save" class="btn btn-primary btn-sm">Save &amp; Recalculate Totals</button></div>
+    </div></div>`;
+  }
+  return "";
+}
+
+function renderMain() {
+  const main = document.getElementById("main-content");
+  const modalRoot = document.getElementById("modal-root");
+  if (!main || !state.data) return;
+  if (state.tab === "overview") main.innerHTML = renderOverview();
+  else if (state.tab === "spending") main.innerHTML = renderSpending();
+  else if (state.tab === "trips") main.innerHTML = renderTrips();
+  else if (state.tab === "subscriptions") main.innerHTML = renderSubscriptions();
+  else if (state.tab === "transactions") main.innerHTML = renderTransactions();
+  else if (state.tab === "merchants") main.innerHTML = renderMerchants();
+  else if (state.tab === "reports") main.innerHTML = renderReports();
+  else if (state.tab === "optimizer") main.innerHTML = renderOptimizer();
+  else if (state.tab === "alerts") main.innerHTML = renderAlerts();
+  else if (state.tab === "setup") main.innerHTML = renderSetup();
+  if (modalRoot) modalRoot.innerHTML = renderModals();
+  bindMainEvents();
+}
+
+function renderAll() {
+  const root = document.getElementById("root");
+  if (!root) return;
+  if (!state.data) { root.innerHTML = `<div class="empty-state">Loading Household Finance Workbench...</div>`; return; }
+  const d = state.data;
+  const issuesUrl = d.meta.github_issues_url || "https://github.com/anujjamwal/household-finance-workbench/issues/new";
+  const tabDefs = [
+    ["overview", "Overview"],
+    ["spending", "Breakdowns"],
+    ["trips", `✈ Trips (${d.travel_intel?.trips_count ?? 0})`],
+    ["subscriptions", `Subscriptions (${d.subscriptions.length})`],
+    ["transactions", `Purchases (${d.facets.total_transactions.toLocaleString()})`],
+    ["merchants", `Merchant Map (${d.merchant_rules.length})`],
+    ["reports", `LLM Reports (${d.llm_reports.length})`],
+    ["optimizer", "Optimizer"],
+    ["alerts", `Alerts (${d.alerts.length})`],
+    ["setup", "⚙ Setup & Data"],
+  ];
+
+  root.innerHTML = `
+    <div class="app-shell">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-icon">$</div>
+          <div>
+            <h1>Household Finance Workbench</h1>
+            <div class="brand-sub">
+              <span>${esc(d.meta.household)} • ${esc(d.meta.period)}</span>
+              <span class="badge ${d.meta.is_demo ? "badge-warn" : "badge-ok"}">${d.meta.is_demo ? "Demo Mode" : `${d.meta.itemized_coverage_pct}% Itemized`}</span>
+              <span id="ctx-pill"></span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-top-reprocess" class="btn btn-sm">🔄 Reprocess</button>
+          ${d.meta.report_path ? `<button id="btn-open-report" class="btn btn-sm">Open Report</button>` : ""}
+          <button id="btn-github-issue" class="btn btn-sm" data-open-url="${esc(issuesUrl)}">Report Issue ↗</button>
+        </div>
+      </div>
+
+      <div class="gemini-bar">
+        <div class="gemini-input-row">
+          <input id="gemini-q" class="gemini-input" placeholder="Q&A with Gemini: ask anything, classify unmapped merchants, create regex rules, draft cancellations, or generate reports..." />
+          <button id="gemini-send" class="btn btn-primary">${state.canMessage ? "Ask Gemini" : "Copy Prompt"}</button>
+        </div>
+        <div class="chips">
+          <button class="chip" data-ask="Help me configure Household Finance Workbench: ask for my Statements folder, Analyses folder, home city for Travel Intelligence, and whether to connect Gmail and Google Drive backup.">⚙ Guided Setup</button>
+          <button class="chip" data-ask="Call get_finance_summary(section='unmapped') and classify my unmapped/ambiguous merchants using clean Substring or Regex rules via manage_merchant_mapping(action='batch_save').">🤖 Classify Unmapped</button>
+          <button class="chip" data-ask="Review all subscriptions queued to cut/cancel via get_finance_summary(section='subscriptions') and save a Cancellation Playbook via manage_workspace(action='save_report').">Cancel Subscriptions</button>
+          <button class="chip" data-ask="Build a monthly household budget from get_finance_summary(section='tiers') and save it via manage_workspace(action='save_report').">Build Budget Report</button>
+          <button class="chip" data-ask="Analyze my detected trips via get_finance_summary(section='trips') and summarize true trip costs including flights, hotels, rides, and dining.">Analyze Trips</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        ${tabDefs.map(([k, lbl]) => `<button class="tab ${state.tab === k ? "active" : ""}" data-tab="${k}">${lbl}</button>`).join("")}
+      </div>
+
+      <div id="main-content" class="section"></div>
+    </div>
+    <div id="modal-root"></div>
+    <div id="toast" class="toast"></div>
+  `;
+
+  document.getElementById("btn-open-report")?.addEventListener("click", openAuditReport);
+  document.getElementById("btn-github-issue")?.addEventListener("click", () => openExternalLink(issuesUrl));
+  document.getElementById("btn-top-reprocess")?.addEventListener("click", async () => {
+    if (!d.workspace.statements_dir) {
+      state.tab = "setup";
+      renderAll();
+      showToast("Set your Statements Folder in Setup first");
+      return;
+    }
+    showToast("Reprocessing statements...");
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess" });
+    if (res?.dashboard) { showToast("Statements reprocessed!"); applyServerDashboardUpdate(res.dashboard); }
+  });
+
+  const gIn = document.getElementById("gemini-q") as HTMLInputElement | null;
+  document.getElementById("gemini-send")?.addEventListener("click", () => {
+    if (gIn?.value.trim()) { askGemini(gIn.value.trim()); gIn.value = ""; }
+  });
+  gIn?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && gIn.value.trim()) { askGemini(gIn.value.trim()); gIn.value = ""; }
+  });
+  root.querySelectorAll<HTMLElement>("[data-tab]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.tab = el.dataset.tab!;
+      root.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === el));
+      renderMain();
+      if (state.tab === "transactions" && !state.txResult) runTxnQuery();
+    });
+  });
+  root.querySelectorAll<HTMLElement>(".chip[data-ask]").forEach((el) => {
+    el.addEventListener("click", () => askGemini(el.dataset.ask!));
+  });
+  renderTopContextBadge();
+  renderMain();
+}
+
+let searchDebounce: number | null = null;
+function bindMainEvents() {
+  const main = document.getElementById("main-content");
+  if (!main || !state.data) return;
+
+  main.querySelectorAll<HTMLElement>("[data-ask]").forEach((el) => el.addEventListener("click", () => askGemini(el.dataset.ask!)));
+  main.querySelectorAll<HTMLElement>("[data-drill]").forEach((el) => el.addEventListener("click", () => drillToCategory(el.dataset.drill!)));
+  main.querySelectorAll<HTMLElement>("[data-drill-prefix]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const pref = el.dataset.drillPrefix!;
+      const match = state.data!.facets.categories.find((c) => c.startsWith(pref));
+      if (match) drillToCategory(match);
+      else { state.tab = "spending"; renderAll(); }
+    });
+  });
+  main.querySelectorAll<HTMLElement>("[data-drill-unmapped]").forEach((el) => el.addEventListener("click", drillToUnmapped));
+  main.querySelectorAll<HTMLElement>("[data-drill-m]").forEach((el) => el.addEventListener("click", () => drillToMerchant(el.dataset.drillM!)));
+  main.querySelectorAll<HTMLElement>("[data-drill-trip]").forEach((el) => el.addEventListener("click", () => drillToTrip(el.dataset.drillTrip!)));
+  main.querySelectorAll<HTMLElement>("[data-jump]").forEach((el) => el.addEventListener("click", () => { state.tab = el.dataset.jump!; renderAll(); }));
+  main.querySelectorAll<HTMLElement>("[data-chart]").forEach((el) => el.addEventListener("click", () => { state.chartMode = el.dataset.chart as any; renderMain(); }));
+  main.querySelectorAll<HTMLElement>("[data-open-url]").forEach((el) => el.addEventListener("click", () => openExternalLink(el.dataset.openUrl!)));
+
+  // Travel Intelligence events
+  const handleToggleRollup = async () => {
+    const res = await callTool<{ rollup_mode: boolean; dashboard: DashboardPayload }>("manage_trips", { action: "toggle_rollup" });
+    if (res?.dashboard) {
+      showToast(res.rollup_mode ? "Travel Rollup ON: In-trip food & rides moved to Travel" : "Travel Rollup OFF: Base categories restored (Trip tags kept)");
+      applyServerDashboardUpdate(res.dashboard);
+    }
+  };
+  document.getElementById("ti-toggle")?.addEventListener("click", handleToggleRollup);
+  document.getElementById("ti-toggle-spending")?.addEventListener("click", handleToggleRollup);
+  document.getElementById("ti-toggle-overview")?.addEventListener("click", handleToggleRollup);
+  document.getElementById("trip-add-open")?.addEventListener("click", () => { state.editingTrip = null; state.showTripForm = !state.showTripForm; renderMain(); });
+  document.getElementById("trip-form-close")?.addEventListener("click", () => { state.showTripForm = false; state.editingTrip = null; renderMain(); });
+  document.getElementById("tr-save")?.addEventListener("click", async () => {
+    const name = (document.getElementById("tr-name") as HTMLInputElement)?.value.trim();
+    const destination = (document.getElementById("tr-dest") as HTMLInputElement)?.value.trim();
+    const start_date = (document.getElementById("tr-start") as HTMLInputElement)?.value.trim();
+    const end_date = (document.getElementById("tr-end") as HTMLInputElement)?.value.trim();
+    const locRaw = (document.getElementById("tr-loc") as HTMLInputElement)?.value || "";
+    const bookRaw = (document.getElementById("tr-book") as HTMLInputElement)?.value || "";
+    const notes = (document.getElementById("tr-notes") as HTMLInputElement)?.value.trim() || "";
+    if (!name || !start_date || !end_date) { showToast("Enter trip name, start date, and end date"); return; }
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_trips", {
+      action: "save_trip",
+      id: state.editingTrip?.id,
+      name,
+      destination,
+      start_date,
+      end_date,
+      location_keywords: locRaw.split(",").map((x) => x.trim()).filter(Boolean),
+      booking_keywords: bookRaw.split(",").map((x) => x.trim()).filter(Boolean),
+      notes,
+    });
+    if (res?.dashboard) { state.showTripForm = false; state.editingTrip = null; showToast(`Saved trip "${name}"`); applyServerDashboardUpdate(res.dashboard); }
+  });
+  main.querySelectorAll<HTMLElement>("[data-edit-trip]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.editingTrip = state.data!.travel_intel?.trips.find((t) => t.id === el.dataset.editTrip) || null;
+      state.showTripForm = true;
+      renderMain();
+    });
+  });
+  main.querySelectorAll<HTMLElement>("[data-del-trip]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const res = await callTool<{ dashboard: DashboardPayload }>("manage_trips", { action: "delete_trip", id: el.dataset.delTrip! });
+      if (res?.dashboard) { showToast("Deleted trip"); applyServerDashboardUpdate(res.dashboard); }
+    });
+  });
+
+  // Setup & Reprocess events
+  document.getElementById("ws-save")?.addEventListener("click", async () => {
+    const statements_dir = (document.getElementById("ws-stmt") as HTMLInputElement)?.value.trim() || "";
+    const analyses_dir = (document.getElementById("ws-anal") as HTMLInputElement)?.value.trim() || "";
+    const home_city_keywords = ((document.getElementById("ws-home") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const home_zips = ((document.getElementById("ws-zips") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const enable_gmail = Boolean((document.getElementById("ws-gmail") as HTMLInputElement)?.checked);
+    const enable_gdrive_backup = Boolean((document.getElementById("ws-gdrive") as HTMLInputElement)?.checked);
+    const gdrive_backup_folder = (document.getElementById("ws-gdrive-folder") as HTMLInputElement)?.value.trim() || "Household Finance Backups";
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", {
+      action: "configure", statements_dir, analyses_dir, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder,
+    });
+    if (res?.dashboard) { showToast("Workspace settings saved!"); applyServerDashboardUpdate(res.dashboard); }
+  });
+  document.getElementById("ws-reprocess")?.addEventListener("click", async () => {
+    const statements_dir = (document.getElementById("ws-stmt") as HTMLInputElement)?.value.trim() || "";
+    const analyses_dir = (document.getElementById("ws-anal") as HTMLInputElement)?.value.trim() || "";
+    if (!statements_dir) { showToast("Enter your Statements Folder path first"); return; }
+    state.reprocessing = true;
+    renderMain();
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess", statements_dir, analyses_dir });
+    state.reprocessing = false;
+    if (res?.dashboard) { showToast("Reprocessed statements deterministically!"); applyServerDashboardUpdate(res.dashboard, false); }
+    else renderMain();
+  });
+  document.getElementById("ws-toggle-demo")?.addEventListener("click", async () => {
+    const nextDemo = !state.data!.workspace.use_demo_data;
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "configure", use_demo_data: nextDemo });
+    if (res?.dashboard) { showToast(nextDemo ? "Switched to Synthetic Demo Data" : "Switched to Local Dataset"); applyServerDashboardUpdate(res.dashboard); }
+  });
+
+  // Subscriptions events
+  main.querySelectorAll<HTMLElement>("[data-subfilter]").forEach((el) => el.addEventListener("click", () => { state.subFilter = el.dataset.subfilter!; renderMain(); }));
+  const subSearch = document.getElementById("sub-search") as HTMLInputElement | null;
+  subSearch?.addEventListener("input", () => {
+    state.subSearch = subSearch.value;
+    renderMain();
+    const again = document.getElementById("sub-search") as HTMLInputElement | null;
+    if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+  });
+  document.getElementById("sub-add-open")?.addEventListener("click", () => { state.showAddSub = !state.showAddSub; renderMain(); });
+  document.getElementById("sub-add-close")?.addEventListener("click", () => { state.showAddSub = false; renderMain(); });
+  document.getElementById("ns-save")?.addEventListener("click", async () => {
+    const name = (document.getElementById("ns-name") as HTMLInputElement)?.value.trim();
+    const card = (document.getElementById("ns-card") as HTMLInputElement)?.value.trim() || "Unknown Card";
+    const cost = Number((document.getElementById("ns-cost") as HTMLInputElement)?.value || 0);
+    const cat = (document.getElementById("ns-cat") as HTMLInputElement)?.value.trim() || "Subscriptions";
+    const status = (document.getElementById("ns-status") as HTMLSelectElement)?.value || "audit";
+    const url = (document.getElementById("ns-url") as HTMLInputElement)?.value.trim() || "";
+    if (!name) { showToast("Enter a subscription name"); return; }
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_subscription", { action: "add", name, card, run_rate_2027: cost, category: cat, status, cancel_url: url });
+    if (res?.dashboard) { state.showAddSub = false; showToast(`Added ${name}`); applyServerDashboardUpdate(res.dashboard); }
+  });
+  main.querySelectorAll<HTMLElement>("[data-cancel-sub]").forEach((el) => {
+    el.addEventListener("click", () => { state.cancelModalSub = state.data!.subscriptions.find((s) => s.id === el.dataset.cancelSub) || null; renderMain(); });
+  });
+  main.querySelectorAll<HTMLElement>("[data-sub-status]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const [sub_id, status] = el.dataset.subStatus!.split(":");
+      const res = await callTool<{ dashboard: DashboardPayload }>("manage_subscription", { action: "update_status", sub_id, status });
+      if (res?.dashboard) { showToast(`Updated → ${status}`); applyServerDashboardUpdate(res.dashboard); }
+    });
+  });
+
+  // Transactions events
+  const txSearch = document.getElementById("tx-search") as HTMLInputElement | null;
+  txSearch?.addEventListener("input", () => {
+    state.txFilters.search = txSearch.value;
+    state.txFilters.offset = 0;
+    if (searchDebounce) window.clearTimeout(searchDebounce);
+    searchDebounce = window.setTimeout(() => runTxnQuery(), 180);
+  });
+  const bindSel = (id: string, key: keyof typeof state.txFilters) => {
+    const el = document.getElementById(id) as HTMLSelectElement | null;
+    el?.addEventListener("change", () => { (state.txFilters as any)[key] = el.value; state.txFilters.offset = 0; runTxnQuery(); });
+  };
+  bindSel("tx-flow", "flow"); bindSel("tx-source", "source"); bindSel("tx-who", "who"); bindSel("tx-month", "month");
+  bindSel("tx-cat", "category"); bindSel("tx-trip", "trip"); bindSel("tx-tag", "tag"); bindSel("tx-cls", "classification_status"); bindSel("tx-sort", "sort");
+  document.getElementById("tx-reset")?.addEventListener("click", () => {
+    state.txFilters = { search: "", tier: "ALL", category: "ALL", source: "ALL", who: "ALL", month: "ALL", flow: "spend", trip: "ALL", tag: "ALL", classification_status: "ALL", sort: "date_desc", offset: 0, limit: 80 };
+    runTxnQuery();
+  });
+  document.getElementById("tx-prev")?.addEventListener("click", () => { state.txFilters.offset = Math.max(0, state.txFilters.offset - state.txFilters.limit); runTxnQuery(); });
+  document.getElementById("tx-next")?.addEventListener("click", () => { state.txFilters.offset += state.txFilters.limit; runTxnQuery(); });
+  document.getElementById("tx-attach")?.addEventListener("click", () => {
+    const res = state.txResult || state.data!.initialTransactions;
+    const f = state.txFilters;
+    const desc = `search="${f.search}", cat="${f.category}", source="${f.source}", month="${f.month}", trip="${f.trip}", tag="${f.tag}"`;
+    const body = [`Filtered Transactions (${res.total_count} rows, Net ${fmt(res.total_amount, 2)}):`, desc, ...res.transactions.slice(0, 20).map((t) => `${t.date} | ${t.account} | ${t.canonical_merchant} | ${t.category} | ${fmt(t.amount, 2)}`)].join("\n");
+    attachContextToGemini(`Finance Slice (${res.total_count} txns, ${fmt(res.total_amount, 0)})`, desc, body);
+  });
+  document.getElementById("tx-ask")?.addEventListener("click", () => {
+    const res = state.txResult || state.data!.initialTransactions;
+    const f = state.txFilters;
+    askGemini(`Analyze these ${res.total_count} filtered transactions totaling ${fmt(res.total_amount, 2)} (filters: search="${f.search}", category="${f.category}", trip="${f.trip}", tag="${f.tag}"). Top merchants: ${res.top_merchants.slice(0, 6).map((m) => `${m.merchant} (${m.count}x, ${fmt(m.total, 2)})`).join(", ")}.`);
+  });
+  main.querySelectorAll<HTMLElement>("[data-recat-id]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const list = (state.txResult || state.data!.initialTransactions).transactions;
+      state.recatModalTxn = list.find((t) => t.id === el.dataset.recatId) || null;
+      renderMain();
+    });
+  });
+
+  // Merchant Mapping events (Substring + Regex!)
+  main.querySelectorAll<HTMLElement>("[data-mlist]").forEach((el) => el.addEventListener("click", () => { state.merchantListMode = el.dataset.mlist as any; renderMain(); }));
+  const mrSearch = document.getElementById("mr-search") as HTMLInputElement | null;
+  mrSearch?.addEventListener("input", () => {
+    state.merchantSearch = mrSearch.value;
+    renderMain();
+    const again = document.getElementById("mr-search") as HTMLInputElement | null;
+    if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+  });
+  document.getElementById("mr-clear")?.addEventListener("click", () => { state.editingRule = null; renderMain(); });
+  document.getElementById("mr-save")?.addEventListener("click", async () => {
+    const match_mode = ((document.getElementById("mr-mode") as HTMLSelectElement)?.value || "substring") as "substring" | "regex";
+    const pattern = (document.getElementById("mr-pat") as HTMLInputElement)?.value.trim();
+    const canonical_name = (document.getElementById("mr-name") as HTMLInputElement)?.value.trim();
+    const tier = (document.getElementById("mr-tier") as HTMLSelectElement)?.value || "";
+    const category = (document.getElementById("mr-cat") as HTMLSelectElement)?.value || "";
+    const notes = (document.getElementById("mr-notes") as HTMLInputElement)?.value.trim() || "";
+    const is_subscription = Boolean((document.getElementById("mr-sub") as HTMLInputElement)?.checked);
+    if (!pattern || !canonical_name) { showToast("Enter both pattern and clean merchant name"); return; }
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_merchant_mapping", { action: "save", id: state.editingRule?.id, match_mode, pattern, canonical_name, tier, category, notes, is_subscription });
+    if (res?.dashboard) { state.editingRule = null; showToast(`Saved ${match_mode} rule → ${canonical_name}`); applyServerDashboardUpdate(res.dashboard); }
+  });
+  main.querySelectorAll<HTMLElement>("[data-edit-rule]").forEach((el) => {
+    el.addEventListener("click", () => { state.editingRule = state.data!.merchant_rules.find((r) => r.id === el.dataset.editRule) || null; renderMain(); });
+  });
+  main.querySelectorAll<HTMLElement>("[data-del-rule]").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const res = await callTool<{ dashboard: DashboardPayload }>("manage_merchant_mapping", { action: "delete", id: el.dataset.delRule! });
+      if (res?.dashboard) { showToast("Deleted merchant rule"); applyServerDashboardUpdate(res.dashboard); }
+    });
+  });
+  main.querySelectorAll<HTMLElement>("[data-prefill-raw]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const raw = state.data!.top_merchants.find((m) => m.raw_merchant === el.dataset.prefillRaw);
+      if (raw) { state.editingRule = { pattern: raw.raw_merchant, match_mode: "substring", canonical_name: raw.canonical_merchant, tier: raw.tier, category: raw.category, is_subscription: false, notes: "" }; renderMain(); }
+    });
+  });
+  main.querySelectorAll<HTMLElement>("[data-prefill-unmapped]").forEach((el) => {
+    el.addEventListener("click", () => {
+      const u = state.data!.unmapped_merchants.find((m) => m.raw_merchant === el.dataset.prefillUnmapped);
+      if (u) { state.editingRule = { pattern: u.raw_merchant, match_mode: "substring", canonical_name: u.unmasked_merchant, tier: "1. Core Household Living", category: "Restaurants & Dining", is_subscription: false, notes: "" }; renderMain(); }
+    });
+  });
+
+  // Reports, Optimizer, Alerts
+  main.querySelectorAll<HTMLElement>("[data-select-rpt]").forEach((el) => el.addEventListener("click", () => { state.selectedReportId = el.dataset.selectRpt!; renderMain(); }));
+  main.querySelectorAll<HTMLInputElement>("[data-lever]").forEach((el) => el.addEventListener("change", () => { state.leverState[el.dataset.lever!] = el.checked; renderMain(); }));
+  document.getElementById("sim-ask")?.addEventListener("click", () => {
+    const picked = state.data!.levers.filter((l) => state.leverState[l.id]);
+    const minS = picked.reduce((a, l) => a + l.min, 0);
+    const maxS = picked.reduce((a, l) => a + l.max, 0);
+    askGemini(`Create an execution plan for these ${picked.length} savings levers (${fmt(minS)}–${fmt(maxS)}/yr): ${picked.map((l) => l.name).join("; ")}. Save it via manage_workspace(action='save_report').`);
+  });
+  main.querySelectorAll<HTMLInputElement>("[data-alert]").forEach((el) => {
+    el.addEventListener("change", async () => {
+      state.doneAlerts[el.dataset.alert!] = el.checked;
+      renderMain();
+      await callTool("manage_subscription", { action: "toggle_alert", alert_id: el.dataset.alert!, done: el.checked });
+    });
+  });
+
+  // Modals
+  const modalBg = document.getElementById("modal-bg");
+  document.getElementById("modal-close")?.addEventListener("click", () => { state.cancelModalSub = null; state.recatModalTxn = null; renderMain(); });
+  modalBg?.addEventListener("click", (e) => { if (e.target === modalBg) { state.cancelModalSub = null; state.recatModalTxn = null; renderMain(); } });
+
+  if (state.cancelModalSub) {
+    const s = state.cancelModalSub;
+    document.getElementById("cm-portal")?.addEventListener("click", () => openExternalLink(s.cancel_url || ""));
+    document.getElementById("cm-gmail")?.addEventListener("click", async () => {
+      const res = await callTool<{ dashboard: DashboardPayload }>("manage_subscription", { action: "update_status", sub_id: s.id, status: "cancel_drafted" });
+      state.cancelModalSub = null;
+      if (res?.dashboard) applyServerDashboardUpdate(res.dashboard);
+      else renderMain();
+      askGemini(`Help me cancel or pause '${s.name}' (${s.card}, ${fmt(s.run_rate_2027, 2)}/yr). Method: ${s.cancel_method}. If it can be cancelled by email and Gmail is connected, draft the cancellation email (do not send without my review); otherwise give me the exact portal/call script.`);
+    });
+    document.getElementById("cm-save")?.addEventListener("click", async () => {
+      const status = (document.getElementById("cm-status") as HTMLSelectElement).value;
+      const notes = (document.getElementById("cm-notes") as HTMLInputElement).value.trim();
+      const res = await callTool<{ dashboard: DashboardPayload }>("manage_subscription", { action: "update_status", sub_id: s.id, status, notes });
+      state.cancelModalSub = null;
+      if (res?.dashboard) { showToast(`Saved ${s.name} → ${status}`); applyServerDashboardUpdate(res.dashboard); }
+      else renderMain();
+    });
+  }
+
+  if (state.recatModalTxn) {
+    const t = state.recatModalTxn;
+    document.getElementById("rc-save")?.addEventListener("click", async () => {
+      const canonical_merchant = (document.getElementById("rc-name") as HTMLInputElement).value.trim();
+      const tier = (document.getElementById("rc-tier") as HTMLSelectElement).value;
+      const customCat = (document.getElementById("rc-custom") as HTMLInputElement).value.trim();
+      const category = customCat || (document.getElementById("rc-cat") as HTMLSelectElement).value;
+      const trip_id = (document.getElementById("rc-trip") as HTMLSelectElement)?.value;
+      const apply_to_merchant = Boolean((document.getElementById("rc-all") as HTMLInputElement).checked);
+      const res = await callTool<{ dashboard: DashboardPayload }>("recategorize_transaction", { tx_id: t.id, tier, category, canonical_merchant, apply_to_merchant, trip_id });
+      state.recatModalTxn = null;
+      if (res?.dashboard) { showToast(`Updated → ${category}`); applyServerDashboardUpdate(res.dashboard); }
+      else renderMain();
+    });
+  }
+}
+
+function hydrate(payload: DashboardPayload, keepView = false) {
+  state.data = payload;
+  if (!keepView) {
+    if (payload.initialView?.tab) state.tab = payload.initialView.tab;
+    if (payload.initialView?.search) state.txFilters.search = payload.initialView.search;
+    if (payload.initialView?.category) state.txFilters.category = payload.initialView.category;
+    if (payload.initialView?.month) state.txFilters.month = payload.initialView.month;
+    if (payload.initialView?.trip) state.txFilters.trip = payload.initialView.trip;
+    state.txResult = payload.initialTransactions;
+  }
+  if (payload.done_alerts) state.doneAlerts = { ...payload.done_alerts };
+  for (const l of payload.levers) {
+    if (typeof state.leverState[l.id] === "undefined") state.leverState[l.id] = l.default_on;
+  }
+  renderAll();
+}
+
+async function boot() {
+  app.ontoolresult = (result: any) => {
+    if (result?.structuredContent?.kpis) hydrate(result.structuredContent as DashboardPayload);
+  };
+  app.onhostcontextchanged = (ctx: any) => {
+    if (ctx?.theme) applyDocumentTheme(ctx.theme);
+    if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+  };
+
+  await app.connect();
+  const caps = app.getHostCapabilities() as any;
+  state.canMessage = Boolean(caps?.message);
+  state.canContext = Boolean(caps?.updateModelContext);
+  state.canServerTools = Boolean(caps?.serverTools);
+  state.canOpenLinks = Boolean(caps?.openLinks);
+
+  const ctx = app.getHostContext() as any;
+  if (ctx?.theme) applyDocumentTheme(ctx.theme);
+  if (ctx?.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+
+  window.setTimeout(async () => {
+    if (!state.data && state.canServerTools) {
+      const res = await callTool<DashboardPayload>("open_finance_dashboard", {});
+      if (res?.kpis) hydrate(res);
+    }
+  }, 350);
+}
+
+boot();

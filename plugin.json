@@ -1,0 +1,18 @@
+{
+  "name": "household-finance",
+  "displayName": "Household Finance Workbench",
+  "version": "2.0.0",
+  "description": "Local-first personal & household finance workbench for Antigravity: deterministic CSV statement ingestion, hybrid LLM categorization, Travel Intelligence, subscription cancellation workflows, merchant mapping, Gmail receipt lookup, and optional Google Drive backup.",
+  "author": {
+    "name": "Anuj Jamwal",
+    "url": "https://github.com/anujjamwal"
+  },
+  "homepage": "https://github.com/anujjamwal/household-finance-workbench",
+  "repository": "https://github.com/anujjamwal/household-finance-workbench",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Set up Household Finance Workbench with my statements folder, analyses folder, Gmail, and optional Google Drive backup",
+    "Reprocess my statements and classify any unmapped or ambiguous merchants using Gemini",
+    "Open Household Finance on the Subscriptions tab and draft cancellation playbooks for idle plans"
+  ]
+}
