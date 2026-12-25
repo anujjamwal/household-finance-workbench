@@ -214,6 +214,8 @@ interface WorkspaceConfig {
   config_dir?: string;
   active_report_name?: string;
   statements_year?: string;
+  currency?: string;
+  locale?: string;
   custom_dataset_path?: string;
   home_city_keywords: string[];
   home_zips: string[];
@@ -244,6 +246,11 @@ interface DashboardPayload {
     report_path?: string;
     analyses_dir?: string;
     config_dir?: string;
+    currency?: string;
+    locale?: string;
+    currency_symbol?: string;
+    supported_currencies?: Array<{ code: string; label: string; symbol: string; defaultLocale: string }>;
+    pending_statement_docs?: Array<{ file_path: string; file_name: string; ext: string; reason: string; size_bytes: number }>;
     active_report_name?: string;
     effective_statements_dir?: string;
     effective_statements_year?: string;
@@ -332,9 +339,72 @@ const state = {
   attachedLabel: "",
 };
 
-const fmt = (n: number, dec = 0) =>
-  (n < 0 ? "-$" : "$") +
-  Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const DEFAULT_CURRENCIES = [
+  { code: "USD", label: "USD — US Dollar ($)", symbol: "$", defaultLocale: "en-US" },
+  { code: "INR", label: "INR — Indian Rupee (₹)", symbol: "₹", defaultLocale: "en-IN" },
+  { code: "CAD", label: "CAD — Canadian Dollar (CA$)", symbol: "CA$", defaultLocale: "en-CA" },
+  { code: "EUR", label: "EUR — Euro (€)", symbol: "€", defaultLocale: "de-DE" },
+  { code: "GBP", label: "GBP — British Pound (£)", symbol: "£", defaultLocale: "en-GB" },
+  { code: "AUD", label: "AUD — Australian Dollar (A$)", symbol: "A$", defaultLocale: "en-AU" },
+  { code: "SGD", label: "SGD — Singapore Dollar (S$)", symbol: "S$", defaultLocale: "en-SG" },
+  { code: "AED", label: "AED — UAE Dirham (AED)", symbol: "AED", defaultLocale: "en-AE" },
+  { code: "JPY", label: "JPY — Japanese Yen (¥)", symbol: "¥", defaultLocale: "ja-JP" },
+];
+
+const fmtCache = new Map<string, Intl.NumberFormat>();
+function getActiveCurrency(): { currency: string; locale: string; symbol: string } {
+  const currency = (state.data?.meta.currency || state.data?.workspace?.currency || "USD").toUpperCase();
+  const preset = (state.data?.meta.supported_currencies || DEFAULT_CURRENCIES).find((c) => c.code === currency);
+  const locale = state.data?.meta.locale || state.data?.workspace?.locale || preset?.defaultLocale || "en-US";
+  const symbol = state.data?.meta.currency_symbol || preset?.symbol || currency;
+  return { currency, locale, symbol };
+}
+
+const fmt = (n: number, dec = 0) => {
+  const { currency, locale, symbol } = getActiveCurrency();
+  const val = Number.isFinite(n) ? n : 0;
+  const maxFrac = currency === "JPY" ? 0 : dec;
+  if (currency === "CAD" || currency === "AUD" || currency === "SGD") {
+    const nKey = `num|${locale}|${maxFrac}`;
+    let numFmt = fmtCache.get(nKey);
+    if (!numFmt) {
+      numFmt = new Intl.NumberFormat(locale, { minimumFractionDigits: maxFrac, maximumFractionDigits: maxFrac });
+      fmtCache.set(nKey, numFmt);
+    }
+    return `${val < 0 ? "-" : ""}${symbol}${numFmt.format(Math.abs(val))}`;
+  }
+  const key = `${locale}|${currency}|${maxFrac}`;
+  let nf = fmtCache.get(key);
+  if (!nf) {
+    try {
+      nf = new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        currencyDisplay: "narrowSymbol",
+        minimumFractionDigits: maxFrac,
+        maximumFractionDigits: maxFrac,
+      });
+      fmtCache.set(key, nf);
+    } catch {
+      return `${val < 0 ? "-" : ""}${symbol}${Math.abs(val).toLocaleString("en-US", { minimumFractionDigits: maxFrac, maximumFractionDigits: maxFrac })}`;
+    }
+  }
+  return nf.format(val);
+};
+
+function fmtAxisCompact(v: number): string {
+  const { currency, symbol } = getActiveCurrency();
+  const abs = Math.abs(v);
+  if (currency === "INR") {
+    if (abs >= 10000000) return `${symbol}${(v / 10000000).toFixed(1)}Cr`;
+    if (abs >= 100000) return `${symbol}${(v / 100000).toFixed(1)}L`;
+    if (abs >= 1000) return `${symbol}${Math.round(v / 1000)}k`;
+    return `${symbol}${Math.round(v)}`;
+  }
+  if (abs >= 1000000) return `${symbol}${(v / 1000000).toFixed(1)}M`;
+  if (abs >= 1000) return `${symbol}${Math.round(v / 1000)}k`;
+  return `${symbol}${Math.round(v)}`;
+}
 
 const esc = (s: string) =>
   String(s ?? "")
@@ -497,7 +567,7 @@ function showToast(msg: string) {
   toastTimer = window.setTimeout(() => el.classList.remove("show"), 3600);
 }
 
-const app = new App({ name: "Household Finance Workbench", version: "2.5.0" }, {});
+const app = new App({ name: "Household Finance Workbench", version: "2.6.0" }, {});
 
 async function askGemini(prompt: string) {
   if (!prompt.trim()) return;
@@ -673,7 +743,7 @@ function renderMonthlySVG(): string {
     const v = (ceilMax / 4) * i;
     const y = padT + plotH - (v / ceilMax) * plotH;
     grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--bd-2)" stroke-dasharray="3,3" />`;
-    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--tx-3)" font-size="11">$${Math.round(v / 1000)}k</text>`;
+    grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--tx-3)" font-size="11">${esc(fmtAxisCompact(v))}</text>`;
   }
   ms.forEach((m, idx) => {
     const x0 = padL + idx * slotW + 6;
@@ -1330,7 +1400,7 @@ function renderSubscriptions(): string {
       <div class="form-grid">
         <div class="field"><label>Name</label><input id="ns-name" class="input" placeholder="e.g. Spotify Family" /></div>
         <div class="field"><label>Card / Account</label><input id="ns-card" class="input" placeholder="e.g. AMEX Card" /></div>
-        <div class="field"><label>Annual Cost ($)</label><input id="ns-cost" type="number" class="input" placeholder="180" /></div>
+        <div class="field"><label>Annual Cost (${esc(getActiveCurrency().symbol)})</label><input id="ns-cost" type="number" class="input" placeholder="180" /></div>
         <div class="field"><label>Category</label><input id="ns-cat" class="input" value="Streaming" /></div>
         <div class="field"><label>Status</label><select id="ns-status" class="select"><option value="audit">Audit</option><option value="cut">Cut Now</option><option value="keep">Keep</option></select></div>
         <div class="field"><label>Cancel Portal URL (optional)</label><input id="ns-url" class="input" placeholder="https://..." /></div>
@@ -1896,6 +1966,26 @@ function renderSetup(): string {
           <input id="ws-config" class="input mono" placeholder="/Users/you/Documents/Finance/Config" value="${esc(w.config_dir || "")}" />
         </div>
         <div class="field">
+          <label>Display Currency (USD, INR, CAD, EUR, GBP, ...)</label>
+          <select id="ws-currency" class="select">
+            ${(d.meta.supported_currencies || DEFAULT_CURRENCIES).map((c) => `<option value="${esc(c.code)}" ${(w.currency || d.meta.currency || "USD") === c.code ? "selected" : ""}>${esc(c.label)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field">
+          <label>Number &amp; Date Locale (e.g. <code>en-IN</code> uses ₹1,25,000 lakhs/crores &amp; DD/MM/YYYY)</label>
+          <select id="ws-locale" class="select">
+            <option value="" ${!w.locale ? "selected" : ""}>Auto from Currency (${esc(d.meta.locale || "en-US")})</option>
+            <option value="en-US" ${w.locale === "en-US" ? "selected" : ""}>en-US — United States ($1,234.56, MM/DD/YYYY)</option>
+            <option value="en-IN" ${w.locale === "en-IN" ? "selected" : ""}>en-IN — India (₹1,23,456.78, DD/MM/YYYY)</option>
+            <option value="en-CA" ${w.locale === "en-CA" ? "selected" : ""}>en-CA — Canada (CA$1,234.56)</option>
+            <option value="fr-CA" ${w.locale === "fr-CA" ? "selected" : ""}>fr-CA — Canada (French)</option>
+            <option value="en-GB" ${w.locale === "en-GB" ? "selected" : ""}>en-GB — United Kingdom (£1,234.56, DD/MM/YYYY)</option>
+            <option value="de-DE" ${w.locale === "de-DE" ? "selected" : ""}>de-DE — Europe (1.234,56 €)</option>
+            <option value="en-AU" ${w.locale === "en-AU" ? "selected" : ""}>en-AU — Australia (A$1,234.56, DD/MM/YYYY)</option>
+            <option value="en-SG" ${w.locale === "en-SG" ? "selected" : ""}>en-SG — Singapore (S$1,234.56)</option>
+          </select>
+        </div>
+        <div class="field">
           <label>Home City / Region Keywords (comma-separated, excluded from away-from-home travel)</label>
           <input id="ws-home" class="input" placeholder="SEATTLE, BELLEVUE, WA" value="${esc((w.home_city_keywords || []).join(", "))}" />
         </div>
@@ -1967,6 +2057,16 @@ function renderSetup(): string {
             <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to inspect all unmapped merchants. ${w.enable_gmail ? "If any merchant is cryptic (like PayPal or Check #), search Gmail receipts to identify it. " : ""}Then save reusable Substring or Regex rules via manage_merchant_mapping(action='batch_save', rules=[...]) so future reprocesses classify them deterministically.">🤖 Classify Unmapped with Gemini</button>
             <button class="btn btn-sm" data-drill-unmapped="1">View Unmapped Txns</button>
           </div>
+          ${(d.meta.pending_statement_docs || []).length > 0 ? `
+          <div style="margin-top:8px;padding:10px;border-radius:8px;border:1px solid var(--c-warn);background:var(--bg-warn);">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>📄 ${(d.meta.pending_statement_docs || []).length} Statement Doc(s) Need Gemini Extraction (PDF / Excel / Unknown Bank)</strong>
+              <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='setup') to inspect pending_statement_docs. For each PDF, Excel, or unknown-format bank statement file, read it directly using read_file, extract every transaction (verifying dates, signs, and statement totals), and save it using manage_workspace(action='import_extracted', source_file=..., account=..., source=..., transactions=[...]).">🤖 Extract Docs with Gemini</button>
+            </div>
+            <div class="kpi-sub" style="margin-top:4px;color:var(--tx-1);">
+              ${(d.meta.pending_statement_docs || []).map((pd) => `<div>• <code class="mono">${esc(pd.file_name)}</code> — ${esc(pd.reason)}</div>`).join("")}
+            </div>
+          </div>` : `<div class="kpi-sub" style="margin-top:4px;">📄 <strong>Multi-Format LLM Fallback:</strong> Drop any bank <code>.pdf</code>, <code>.xlsx</code>, <code>.ofx</code>/<code>.qfx</code>, or unknown bank <code>.csv</code> into your Statements folder — if deterministic readers cannot parse it, Gemini extracts it once via <code>read_file</code> and caches it for future reprocesses.</div>`}
         </div>
 
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd-2);">
@@ -2100,7 +2200,7 @@ function renderAll() {
     <div class="app-shell">
       <div class="topbar">
         <div class="brand">
-          <div class="brand-icon">$</div>
+          <div class="brand-icon">${esc(getActiveCurrency().symbol.slice(0, 3))}</div>
           <div>
             <h1>Household Finance Workbench</h1>
             <div class="brand-sub">
@@ -2111,6 +2211,9 @@ function renderAll() {
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <select id="topbar-currency-select" class="select" title="Display Currency & Locale" style="max-width:110px;">
+            ${(d.meta.supported_currencies || DEFAULT_CURRENCIES).map((c) => `<option value="${esc(c.code)}" ${(d.meta.currency || "USD") === c.code ? "selected" : ""}>${esc(c.code)} (${esc(c.symbol)})</option>`).join("")}
+          </select>
           ${(d.meta.available_reports || []).length > 0 ? `
             <select id="topbar-report-select" class="select" title="Switch Annual / Named Report Directory">
               ${(d.meta.available_reports || []).map((r) => `<option value="${esc(r.name)}" ${(d.meta.active_report_name || "") === r.name ? "selected" : ""}>📁 ${esc(r.label)}${r.updated_at ? ` (${r.updated_at})` : ""}</option>`).join("")}
@@ -2149,6 +2252,18 @@ function renderAll() {
 
   document.getElementById("btn-open-report")?.addEventListener("click", openAuditReport);
   document.getElementById("btn-github-issue")?.addEventListener("click", () => openExternalLink(issuesUrl));
+  document.getElementById("topbar-currency-select")?.addEventListener("change", async (e) => {
+    const currency = (e.target as HTMLSelectElement).value;
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", {
+      action: "configure",
+      currency,
+      locale: "",
+    });
+    if (res?.dashboard) {
+      showToast(`Switched display currency → ${currency} (${res.dashboard.meta.locale})`);
+      applyServerDashboardUpdate(res.dashboard, true);
+    }
+  });
   document.getElementById("topbar-report-select")?.addEventListener("change", async (e) => {
     const val = (e.target as HTMLSelectElement).value;
     if (val === "__new__") {
@@ -2303,7 +2418,10 @@ function bindMainEvents() {
         const rows = Array.from(tbody.querySelectorAll("tr"));
         const parseCell = (td: Element | undefined) => {
           const txt = (td?.textContent || "").trim();
-          const numStr = txt.replace(/[$,%+\s]/g, "").replace(/^\((.+)\)$/, "-$1");
+          const numStr = txt
+            .replace(/^(CA\$|C\$|US\$|A\$|S\$|Rs\.?|INR|CAD|USD|EUR|GBP|AED)\s*/i, "")
+            .replace(/[₹$€£¥,%+\s]/g, "")
+            .replace(/^\((.+)\)$/, "-$1");
           if (/^-?\d+(\.\d+)?$/.test(numStr)) return Number(numStr);
           return txt.toLowerCase();
         };
@@ -2381,15 +2499,17 @@ function bindMainEvents() {
     const config_dir = (document.getElementById("ws-config") as HTMLInputElement)?.value.trim() || "";
     const active_report_name = (document.getElementById("ws-report-name") as HTMLInputElement)?.value.trim() || "";
     const statements_year = (document.getElementById("ws-stmt-year") as HTMLSelectElement)?.value || "";
+    const currency = (document.getElementById("ws-currency") as HTMLSelectElement)?.value || "USD";
+    const locale = (document.getElementById("ws-locale") as HTMLSelectElement)?.value ?? "";
     const home_city_keywords = ((document.getElementById("ws-home") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
     const home_zips = ((document.getElementById("ws-zips") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
     const enable_gmail = Boolean((document.getElementById("ws-gmail") as HTMLInputElement)?.checked);
     const enable_gdrive_backup = Boolean((document.getElementById("ws-gdrive") as HTMLInputElement)?.checked);
     const gdrive_backup_folder = (document.getElementById("ws-gdrive-folder") as HTMLInputElement)?.value.trim() || "Household Finance Backups";
     const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", {
-      action: "configure", statements_dir, analyses_dir, config_dir, active_report_name, statements_year, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder,
+      action: "configure", statements_dir, analyses_dir, config_dir, active_report_name, statements_year, currency, locale, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder,
     });
-    if (res?.dashboard) { showToast("Workspace settings saved!"); applyServerDashboardUpdate(res.dashboard); }
+    if (res?.dashboard) { showToast(`Workspace settings saved (${currency})!`); applyServerDashboardUpdate(res.dashboard); }
   });
   document.getElementById("ws-reprocess")?.addEventListener("click", async () => {
     const statements_dir = (document.getElementById("ws-stmt") as HTMLInputElement)?.value.trim() || "";
@@ -2397,10 +2517,12 @@ function bindMainEvents() {
     const config_dir = (document.getElementById("ws-config") as HTMLInputElement)?.value.trim() || "";
     const active_report_name = (document.getElementById("ws-report-name") as HTMLInputElement)?.value.trim() || "";
     const statements_year = (document.getElementById("ws-stmt-year") as HTMLSelectElement)?.value || "";
+    const currency = (document.getElementById("ws-currency") as HTMLSelectElement)?.value || "USD";
+    const locale = (document.getElementById("ws-locale") as HTMLSelectElement)?.value ?? "";
     if (!statements_dir) { showToast("Enter your Statements Folder path first"); return; }
     state.reprocessing = true;
     renderMain();
-    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess", statements_dir, analyses_dir, config_dir, active_report_name, statements_year });
+    const res = await callTool<{ dashboard: DashboardPayload }>("manage_workspace", { action: "reprocess", statements_dir, analyses_dir, config_dir, active_report_name, statements_year, currency, locale });
     state.reprocessing = false;
     if (res?.dashboard) { showToast(`Reprocessed${active_report_name ? ` (${active_report_name})` : ""} using Config/ rules!`); applyServerDashboardUpdate(res.dashboard, false); }
     else renderMain();
@@ -2686,6 +2808,11 @@ function hydrate(payload: DashboardPayload, keepView = false) {
 }
 
 async function boot() {
+  if ((window as any).__DEMO_PREVIEW_PAYLOAD__) {
+    state.canMessage = true;
+    hydrate((window as any).__DEMO_PREVIEW_PAYLOAD__ as DashboardPayload);
+    return;
+  }
   app.ontoolresult = (result: any) => {
     if (result?.structuredContent?.kpis) hydrate(result.structuredContent as DashboardPayload);
   };

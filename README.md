@@ -2,7 +2,23 @@
 
 A **local-first** personal & household finance workbench built as an [Antigravity](https://antigravity.google) MCP App plugin. Analyze bank & credit card CSV statements privately on your machine, categorize expenses with a **two-stage Deterministic + Gemini LLM pipeline**, customize breakdown categories & sublevels, track trips with **Travel Intelligence**, manage subscription cancellations, and run live Q&A with Gemini.
 
-> **100% Local & Private:** Your CSV statements, processed datasets, localized notes, custom categories, and merchant rules stay strictly on your local filesystem (`Statements/`, `Analyses/`, `Config/`, and `~/.gemini/antigravity/plugin_data/`). Nothing is uploaded anywhere unless you explicitly enable Google Drive backup.
+> **100% Local & Private:** Your CSV/PDF statements, processed datasets, localized notes, custom categories, and merchant rules stay strictly on your local filesystem (`Statements/`, `Analyses/`, `Config/`, and `~/.gemini/antigravity/plugin_data/`). Nothing is uploaded anywhere unless you explicitly enable Google Drive backup.
+
+---
+
+## Screenshots (Synthetic Demo Data)
+
+### Overview & Data-Driven Spend by Category
+![Overview Dashboard](docs/screenshots/01-overview.png)
+
+### Expense Breakdowns — By Vendor (Frequency & Spend)
+![By Vendor Frequency and Cost Breakdown](docs/screenshots/02-vendors.png)
+
+### Shared Cross-Year `Config/` — Regex Rules, Tags & Categories Editor
+![Rules and Categories](docs/screenshots/03-rules-categories.png)
+
+### Setup, Multi-Currency/Locale (`USD`, `INR`, `CAD`) & Multi-Format LLM Fallback
+![Setup and Locale Configuration](docs/screenshots/04-setup-locale.png)
 
 ---
 
@@ -24,7 +40,10 @@ A **local-first** personal & household finance workbench built as an [Antigravit
 - **Subscriptions & Cancellation Playbooks:** Tracks recurring charges, flags price hikes, surfaces cancellation portal links, persists `cancel_planned` / `cancel_drafted` / `paused` / `cancelled` states, and drafts cancellation emails via Gmail.
 - **Sortable Tables Everywhere:** Click any column header in Purchases, Vendors, Trips, Subscriptions, Rules & Categories, or rendered Markdown report tables to sort ascending/descending.
 - **Live Analyses Directory Report Renderer:** Automatically scans `Analyses/<report_name>/` (and `/reports/`) for Markdown (`.md`) audit reports, summaries, and Gemini-generated playbooks, rendering full GFM tables, headings, blockquotes, and code blocks with **🔄 Rescan Folder** and **Open File ↗**.
-- **Multi-Bank CSV Reprocessing:** Built-in parsers for **AMEX** (incl. `Extended Details` for passenger names, Uber ZIPs, and foreign currency), **Apple Card**, **HSBC Checking & Credit Cards**, **Chase**, **Capital One**, **Citi**, **Discover**, **Bank of America**, and generic bank/card CSVs.
+- **Multi-Currency & Locale Support (`USD`, `INR`, `CAD`, `EUR`, `GBP`, `AUD`, `SGD`, `AED`, `JPY`):** Switch display currency & number/date locale in one click from the Topbar or Setup tab — supports Indian Rupee (`₹1,25,450.00` with lakh/crore grouping & `DD-Mon-YYYY` / `DD/MM/YYYY` bank CSVs plus Swiggy/Zomato/Blinkit/Zepto/Flipkart/Jio/BESCOM/IndiGo/Ola rules) and Canadian Dollar (`CA$1,250.00` with Loblaws/No Frills/Tim Hortons/SkipTheDishes/Presto/Rogers/Bell/Air Canada/WestJet rules).
+- **Multi-Format Statement Processing + LLM Fallback (CSV, TSV, OFX/QFX, PDF, Excel & Unknown Banks):**
+  - **Deterministic Readers (0 Tokens):** Built-in parsers for **AMEX** (incl. `Extended Details`), **Apple Card**, **HSBC Checking & Credit Cards**, **Chase**, **Capital One**, **Citi**, **Discover**, **Bank of America**, **Indian banks** (`Narration`/`Withdrawal Amt.`/`Deposit Amt.`/`DR`/`CR`), **Canadian banks** (`TD`/`RBC`/`BMO`/`CIBC`/`Scotiabank`), **OFX/QFX/QBO**, and generic CSV/TSV layouts.
+  - **LLM Fallback for PDFs, Excel & Unknown Formats:** Any `.pdf`, `.xlsx`/`.xls`, `.txt`, or unrecognized bank CSV is automatically queued in `pending_statement_docs` with a one-click **🤖 Extract Docs with Gemini** button. Gemini reads the document natively via `read_file` and imports the extracted transactions via `manage_workspace(action="import_extracted")` — cached in `Analyses/<report_name>/llm_extracted_statements.json` so future reprocesses reuse them deterministically at 0 tokens.
 - **Optional Integrations:**
   - **Gmail Plugin (`antigravity-plugins-official/plugin/gmail`):** Cross-check receipts for cryptic charges, verify travel confirmations, and draft cancellation emails (draft-only; never auto-sends).
   - **Google Drive Backup (`antigravity-plugins-official/plugin/gdrive`):** Opt-in backup of your processed datasets, overrides, `Config/` files, and Markdown audit reports to your chosen Drive folder.

@@ -7,10 +7,12 @@ import path from "node:path";
 import { classifyDeterministic, GENERIC_CANCEL_META, unmaskVendor } from "./classifier.js";
 import {
   buildCategoryLookup,
+  formatMoney,
   loadCategoriesConfig,
   loadMerchantRulesConfig,
   matchesMerchantRule,
   normalizeTagList,
+  resolveCurrencyLocale,
 } from "./config_store.js";
 
 export interface LocalizedTxOverride {
@@ -124,29 +126,112 @@ export function parseCSV(text: string): string[][] {
   return rows;
 }
 
-function normalizeDate(raw: string): string | null {
+const MONTH_ABBR: Record<string, string> = {
+  jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+  jul: "07", aug: "08", sep: "09", sept: "09", oct: "10", nov: "11", dec: "12",
+};
+
+function normalizeDate(raw: string, locale = "en-US"): string | null {
   const s = (raw || "").trim();
-  // YYYY-MM-DD
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-  // MM/DD/YYYY or M/D/YYYY
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
-  // MM/DD/YY
-  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);
-  if (m) return `20${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  // YYYY-MM-DD or YYYY/MM/DD
+  let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  // DD-Mon-YYYY / DD Mon YYYY (common in Indian & Canadian bank CSVs e.g. 25-Dec-2026)
+  m = s.match(/^(\d{1,2})[-\s\/]([A-Za-z]{3,4})[-\s\/](\d{2,4})/);
+  if (m && MONTH_ABBR[m[2].toLowerCase()]) {
+    const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${yr}-${MONTH_ABBR[m[2].toLowerCase()]}-${m[1].padStart(2, "0")}`;
+  }
+  // Numeric slash or hyphen date: MM/DD/YYYY vs DD/MM/YYYY
+  m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2,4})/);
+  if (m) {
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+    const dayFirstLocale = /^(en-IN|en-GB|en-AU|en-SG|de-|fr-)/i.test(locale);
+    let mo = a, dy = b;
+    if (a > 12 && b <= 12) { dy = a; mo = b; }
+    else if (b > 12 && a <= 12) { mo = a; dy = b; }
+    else if (dayFirstLocale) { dy = a; mo = b; }
+    return `${yr}-${String(mo).padStart(2, "0")}-${String(dy).padStart(2, "0")}`;
+  }
   return null;
 }
 
 function parseAmount(raw: string): number {
   if (!raw) return 0;
-  let s = raw.trim().replace(/[$,\s]/g, "");
-  if (s.startsWith("(") && s.endsWith(")")) s = "-" + s.slice(1, -1);
+  let s = raw.trim();
+  let sign = 1;
+  if (/\bDR\b$/i.test(s)) { sign = -1; s = s.replace(/\bDR\b$/i, "").trim(); }
+  else if (/\bCR\b$/i.test(s)) { sign = 1; s = s.replace(/\bCR\b$/i, "").trim(); }
+  if (s.startsWith("(") && s.endsWith(")")) { sign = -1; s = s.slice(1, -1).trim(); }
+  if (s.startsWith("-")) { sign = -1; s = s.slice(1).trim(); }
+  else if (s.startsWith("+")) { s = s.slice(1).trim(); }
+  // Strip currency codes & symbols (USD, INR, CAD, EUR, GBP, AUD, SGD, AED, JPY, ₹, Rs., CA$, C$, US$, $, €, £, ¥)
+  s = s
+    .replace(/^(CA\$|C\$|US\$|A\$|S\$|Rs\.?|INR|CAD|USD|EUR|GBP|AUD|SGD|AED|JPY)\s*/i, "")
+    .replace(/[₹$€£¥,\s]/g, "");
+  if (s.startsWith("-")) { sign = -sign; s = s.slice(1); }
   const n = Number(s);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+  return Number.isFinite(n) ? Math.round(n * sign * 100) / 100 : 0;
 }
 
-function findCsvFiles(dir: string): string[] {
+export interface PendingStatementDoc {
+  file_path: string;
+  file_name: string;
+  ext: string;
+  reason: string;
+  size_bytes: number;
+}
+
+export interface LlmExtractedTxnInput {
+  date: string;
+  merchant: string;
+  amount: number;
+  flow?: "outflow" | "inflow" | "credit";
+  category?: string;
+  ref_id?: string;
+  notes?: string;
+}
+
+export interface LlmExtractedStatement {
+  file_name: string;
+  file_path?: string;
+  account: string;
+  source: string;
+  who: string;
+  extracted_at: string;
+  transactions: LlmExtractedTxnInput[];
+}
+
+export function loadLlmExtractedStatements(analysesDir?: string): Record<string, LlmExtractedStatement> {
+  if (!analysesDir) return {};
+  const filePath = path.join(analysesDir, "llm_extracted_statements.json");
+  try {
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+      return parsed?.statements && typeof parsed.statements === "object" ? parsed.statements : {};
+    }
+  } catch { /* ignore */ }
+  return {};
+}
+
+export function saveLlmExtractedStatement(analysesDir: string, entry: LlmExtractedStatement): string {
+  fs.mkdirSync(analysesDir, { recursive: true });
+  const all = loadLlmExtractedStatements(analysesDir);
+  all[entry.file_name] = entry;
+  const filePath = path.join(analysesDir, "llm_extracted_statements.json");
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify({ schema_version: 1, updated_at: new Date().toISOString(), statements: all }, null, 2),
+    "utf8"
+  );
+  return filePath;
+}
+
+const STATEMENT_EXTS = new Set([".csv", ".tsv", ".ofx", ".qfx", ".qbo", ".pdf", ".xlsx", ".xls", ".txt"]);
+
+export function findStatementFiles(dir: string): string[] {
   const out: string[] = [];
   if (!dir || !fs.existsSync(dir)) return out;
   const walk = (d: string, depth: number) => {
@@ -155,17 +240,39 @@ function findCsvFiles(dir: string): string[] {
       if (ent.name.startsWith(".")) continue;
       const full = path.join(d, ent.name);
       if (ent.isDirectory()) walk(full, depth + 1);
-      else if (ent.isFile() && ent.name.toLowerCase().endsWith(".csv")) out.push(full);
+      else if (ent.isFile() && STATEMENT_EXTS.has(path.extname(ent.name).toLowerCase())) out.push(full);
     }
   };
   walk(dir, 0);
   return out.sort();
 }
 
-const INTERNAL_CC_PAYMENT_RX = /(AUTOPAY PAYMENT\s*-\s*THANK YOU|MOBILE PAYMENT\s*-\s*THANK YOU|ONLINE PAYMENT\s*-\s*THANK YOU|PAYMENT\s*-\s*THANK YOU|AUTOMATIC PAYMENT\s*-\s*THANK|PAYMENT THANK YOU|AMEX EPAYMENT|AMERICAN EXPRESS ACH PMT|APPLECARD GSBANK PAYMENT|HSBC BANK USA.*CARD|ONLINE TRANSFER TO|ONLINE TRANSFER FROM|INTERNET TRANSFER)/i;
+function parseOFX(content: string): Array<{ date: string; merchant: string; amount: number; refId: string; isBank: boolean }> {
+  const out: Array<{ date: string; merchant: string; amount: number; refId: string; isBank: boolean }> = [];
+  const isBank = /<BANKMSGSRSV1>|<STMTRS>/i.test(content);
+  const blocks = content.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || content.split(/<STMTTRN>/i).slice(1);
+  for (const blk of blocks) {
+    const dtMatch = blk.match(/<DTPOSTED>\s*(\d{4})(\d{2})(\d{2})/i);
+    const amtMatch = blk.match(/<TRNAMT>\s*([-+]?[0-9.,]+)/i);
+    const nameMatch = blk.match(/<NAME>\s*([^<\r\n]+)/i);
+    const memoMatch = blk.match(/<MEMO>\s*([^<\r\n]+)/i);
+    const fitMatch = blk.match(/<FITID>\s*([^<\r\n]+)/i);
+    if (!dtMatch || !amtMatch) continue;
+    const date = `${dtMatch[1]}-${dtMatch[2]}-${dtMatch[3]}`;
+    const amount = parseAmount(amtMatch[1]);
+    const merchant = [nameMatch?.[1]?.trim(), memoMatch?.[1]?.trim()].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    if (!merchant || amount === 0) continue;
+    out.push({ date, merchant, amount, refId: (fitMatch?.[1] || "").trim(), isBank });
+  }
+  return out;
+}
+
+const INTERNAL_CC_PAYMENT_RX = /(AUTOPAY PAYMENT\s*-\s*THANK YOU|MOBILE PAYMENT\s*-\s*THANK YOU|ONLINE PAYMENT\s*-\s*THANK YOU|PAYMENT\s*-\s*THANK YOU|AUTOMATIC PAYMENT\s*-\s*THANK|PAYMENT THANK YOU|AMEX EPAYMENT|AMERICAN EXPRESS ACH PMT|APPLECARD GSBANK PAYMENT|HSBC BANK USA.*CARD|ONLINE TRANSFER TO|ONLINE TRANSFER FROM|INTERNET TRANSFER|CRED CLUB|CREDIT CARD BILL PAYMENT|CC BILL PAY|PAYMENT - THANK YOU|PRE-AUTHORIZED PAYMENT.*CARD)/i;
 
 export interface IngestSummary {
   files_processed: string[];
+  llm_cached_files: string[];
+  needs_llm_extraction: PendingStatementDoc[];
   total_transactions: number;
   deterministic_count: number;
   unmapped_count: number;
@@ -179,16 +286,24 @@ export function ingestStatementsFolder(
   analysesDir?: string,
   homeKeywords: string[] = [],
   reportName?: string,
-  configDir?: string
+  configDir?: string,
+  currency = "USD",
+  locale = ""
 ): IngestSummary {
-  const files = findCsvFiles(statementsDir);
-  if (files.length === 0) {
-    throw new Error(`No .csv files found in "${statementsDir}". Export CSV statements from your bank or credit cards into that folder and reprocess.`);
+  const { currency: resolvedCur, locale: resolvedLoc } = resolveCurrencyLocale(currency, locale);
+  const fmtCur = (n: number) => formatMoney(n, resolvedCur, resolvedLoc, 2);
+  const files = findStatementFiles(statementsDir);
+  const llmExtractedCache = loadLlmExtractedStatements(analysesDir);
+  if (files.length === 0 && Object.keys(llmExtractedCache).length === 0) {
+    throw new Error(`No statement files (.csv, .tsv, .ofx, .qfx, .pdf, .xlsx) found in "${statementsDir}". Drop bank or credit card statements into that folder and reprocess.`);
   }
 
   const dedup = new Set<string>();
   const occCounts = new Map<string, number>();
   const txns: IngestedTxn[] = [];
+  const filesProcessed: string[] = [];
+  const llmCachedFiles: string[] = [];
+  const needsLlmExtraction: PendingStatementDoc[] = [];
 
   // Load shared cross-year Config/ (categories taxonomy + merchant map rules) used during processing!
   const categoriesConfig = loadCategoriesConfig(configDir || "");
@@ -208,11 +323,235 @@ export function ingestStatementsFolder(
     } catch { /* ignore unreadable overrides */ }
   }
 
+  const pushProcessedTxn = (item: {
+    dateIso: string;
+    merchant: string;
+    amount: number;
+    source: string;
+    account: string;
+    who: string;
+    flow: "outflow" | "inflow" | "credit";
+    refId?: string;
+    amexCat?: string;
+    appleCat?: string;
+    passenger?: string;
+    uberZip?: string;
+    foreignSpend?: string;
+    cityState?: string;
+    llmCategory?: string;
+    llmNotes?: string;
+    isLlmExtracted?: boolean;
+  }) => {
+    const occKey = `${item.source}|${item.account}|${item.dateIso}|${Math.round(item.amount * 100)}|${item.merchant.toUpperCase()}`;
+    const occ = (occCounts.get(occKey) || 0) + 1;
+    occCounts.set(occKey, occ);
+    const stableId = computeStableTxId({
+      source: item.source,
+      account: item.account,
+      date: item.dateIso,
+      amount: item.amount,
+      merchant: item.merchant,
+      refId: item.refId || undefined,
+      occurrence: occ,
+    });
+
+    const cls = classifyDeterministic({
+      raw_merchant: item.merchant,
+      amex_category: item.amexCat,
+      apple_category: item.appleCat,
+      flow: item.flow,
+      foreign_spend: item.foreignSpend || undefined,
+      uber_zip: item.uberZip || undefined,
+      passenger: item.passenger || undefined,
+    });
+
+    let tier = cls.tier;
+    let category = catLookup.normalizeCategory(cls.category);
+    let unmaskedName = cls.unmasked_merchant;
+    let clsSource: IngestedTxn["classification_source"] = cls.classification_source;
+    let confidence: IngestedTxn["confidence"] = cls.confidence;
+    const tagSet = new Set<string>(cls.tags);
+    if (item.isLlmExtracted) tagSet.add("llm-extracted-doc");
+
+    // If deterministic classifier left it unmapped and LLM extraction provided a category, use it!
+    if (clsSource === "unmapped" && item.llmCategory) {
+      category = catLookup.normalizeCategory(item.llmCategory);
+      tier = catLookup.getTierForCategory(category) || tier;
+      clsSource = "llm";
+      confidence = "medium";
+      tagSet.delete("needs-llm-review");
+    }
+
+    // Apply cross-year Config/merchant_rules.json during processing!
+    for (const r of merchantRules) {
+      if (matchesMerchantRule(r, item.merchant, cls.unmasked_merchant)) {
+        if (r.canonical_name) unmaskedName = r.canonical_name;
+        if (r.tier) tier = r.tier;
+        if (r.category) {
+          category = catLookup.normalizeCategory(r.category);
+          if (!r.tier) tier = catLookup.getTierForCategory(category) || tier;
+          clsSource = "rule";
+          confidence = "high";
+          tagSet.delete("needs-llm-review");
+        }
+        for (const rt of normalizeTagList(r.tags)) tagSet.add(rt);
+        rulesMatchedCount += 1;
+        break;
+      }
+    }
+
+    // Attach default category + sublevel tags from Config/categories.json
+    for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
+
+    // Apply report-local transaction override & notes if present
+    const existingOv = localizedOverrides[stableId];
+    if (existingOv?.category) {
+      category = catLookup.normalizeCategory(existingOv.category);
+      tier = existingOv.tier || catLookup.getTierForCategory(category) || tier;
+      clsSource = existingOv.source || "manual";
+      confidence = "high";
+      tagSet.delete("needs-llm-review");
+      for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
+    } else if (existingOv?.tier) {
+      tier = existingOv.tier;
+    }
+    if (existingOv?.tags?.length) {
+      for (const lt of normalizeTagList(existingOv.tags)) tagSet.add(lt);
+    }
+
+    const noteText = existingOv?.notes || item.llmNotes || "";
+    txns.push({
+      id: stableId,
+      ...(item.refId ? { ref_id: item.refId } : {}),
+      date: item.dateIso,
+      ym: item.dateIso.slice(0, 7),
+      account: item.account,
+      source: item.source,
+      who: item.who,
+      merchant: item.merchant,
+      unmasked_merchant: existingOv?.canonical_merchant || unmaskedName,
+      ...(item.amexCat ? { amex_category: item.amexCat } : {}),
+      ...(item.passenger ? { passenger: item.passenger } : {}),
+      ...(item.uberZip ? { uber_zip: item.uberZip } : {}),
+      ...(item.foreignSpend ? { foreign_spend: item.foreignSpend } : {}),
+      ...(item.cityState ? { city_state: item.cityState } : {}),
+      tags: [...tagSet].sort(),
+      tier,
+      category,
+      subcategory: item.amexCat || item.appleCat || category,
+      amount: item.amount,
+      flow: item.flow,
+      classification_source: clsSource,
+      confidence,
+      ...(noteText ? { notes: noteText } : {}),
+      ...(existingOv ? { user_override: { ...existingOv } } : {}),
+    });
+  };
+
+  const consumedCacheKeys = new Set<string>();
+  const ingestCachedLlmEntry = (entry: LlmExtractedStatement) => {
+    consumedCacheKeys.add(entry.file_name);
+    let added = 0;
+    for (const r of entry.transactions || []) {
+      const dateIso = normalizeDate(r.date, resolvedLoc);
+      const merchant = (r.merchant || "").replace(/\s+/g, " ").trim();
+      const amount = typeof r.amount === "number" ? Math.round(r.amount * 100) / 100 : parseAmount(String(r.amount || "0"));
+      if (!dateIso || !merchant || amount === 0 || INTERNAL_CC_PAYMENT_RX.test(merchant)) continue;
+      const flow: "outflow" | "inflow" | "credit" = r.flow || (amount < 0 ? "credit" : "outflow");
+      const dKey = `LLM|${entry.account}|${dateIso}|${merchant}|${amount}|${r.ref_id || added}`;
+      if (dedup.has(dKey)) continue;
+      dedup.add(dKey);
+      pushProcessedTxn({
+        dateIso,
+        merchant,
+        amount,
+        source: entry.source || "CARD",
+        account: entry.account || entry.file_name.replace(/\.[^.]+$/, ""),
+        who: entry.who || "Household",
+        flow,
+        refId: r.ref_id,
+        llmCategory: r.category,
+        llmNotes: r.notes,
+        isLlmExtracted: true,
+      });
+      added++;
+    }
+    if (added > 0) {
+      llmCachedFiles.push(entry.file_name);
+      filesProcessed.push(entry.file_name);
+    }
+    return added;
+  };
+
   for (const filePath of files) {
     const baseName = path.basename(filePath);
-    const content = fs.readFileSync(filePath, "utf8");
+    const ext = path.extname(baseName).toLowerCase();
+    const sizeBytes = (() => { try { return fs.statSync(filePath).size; } catch { return 0; } })();
+
+    // Check if an LLM extraction cache already exists for this PDF / Excel / unknown-format statement
+    if (ext === ".pdf" || ext === ".xlsx" || ext === ".xls" || ext === ".txt") {
+      if (llmExtractedCache[baseName]?.transactions?.length) {
+        ingestCachedLlmEntry(llmExtractedCache[baseName]);
+      } else {
+        needsLlmExtraction.push({
+          file_path: filePath,
+          file_name: baseName,
+          ext,
+          size_bytes: sizeBytes,
+          reason:
+            ext === ".pdf"
+              ? "PDF statement — needs Gemini multimodal extraction via read_file + import_extracted"
+              : ext === ".xlsx" || ext === ".xls"
+                ? "Excel statement — needs Gemini spreadsheet extraction via read_file + import_extracted"
+                : "Text statement — needs Gemini extraction via read_file + import_extracted",
+        });
+      }
+      continue;
+    }
+
+    // Deterministic OFX / QFX / QBO bank statement reader
+    if (ext === ".ofx" || ext === ".qfx" || ext === ".qbo") {
+      const content = fs.readFileSync(filePath, "utf8");
+      const ofxTxns = parseOFX(content);
+      if (ofxTxns.length === 0) {
+        if (llmExtractedCache[baseName]?.transactions?.length) ingestCachedLlmEntry(llmExtractedCache[baseName]);
+        else needsLlmExtraction.push({ file_path: filePath, file_name: baseName, ext, size_bytes: sizeBytes, reason: "OFX/QFX file could not be parsed deterministically — needs Gemini extraction" });
+        continue;
+      }
+      for (const ot of ofxTxns) {
+        if (INTERNAL_CC_PAYMENT_RX.test(ot.merchant)) continue;
+        const flow: "outflow" | "inflow" | "credit" = ot.isBank
+          ? (ot.amount >= 0 ? "inflow" : "outflow")
+          : (ot.amount < 0 ? "outflow" : "credit");
+        const normAmt = ot.isBank ? Math.abs(ot.amount) : (ot.amount < 0 ? Math.abs(ot.amount) : -ot.amount);
+        const dKey = `OFX|${baseName}|${ot.date}|${ot.merchant}|${normAmt}|${ot.refId}`;
+        if (dedup.has(dKey)) continue;
+        dedup.add(dKey);
+        pushProcessedTxn({
+          dateIso: ot.date,
+          merchant: ot.merchant,
+          amount: normAmt,
+          source: ot.isBank ? "BANK" : "CARD",
+          account: baseName.replace(/\.[^.]+$/, ""),
+          who: "Household",
+          flow,
+          refId: ot.refId || undefined,
+        });
+      }
+      filesProcessed.push(baseName);
+      continue;
+    }
+
+    // CSV / TSV deterministic readers
+    const rawContent = fs.readFileSync(filePath, "utf8");
+    const content = ext === ".tsv" ? rawContent.replace(/\t/g, ",") : rawContent;
     const rows = parseCSV(content);
-    if (rows.length < 2) continue;
+    let parsedFromFile = 0;
+    if (rows.length < 2) {
+      if (llmExtractedCache[baseName]?.transactions?.length) ingestCachedLlmEntry(llmExtractedCache[baseName]);
+      else needsLlmExtraction.push({ file_path: filePath, file_name: baseName, ext, size_bytes: sizeBytes, reason: "Unrecognized or empty CSV/TSV format — needs Gemini extraction" });
+      continue;
+    }
 
     const header = rows[0].map((h) => h.trim());
     const headerLower = header.map((h) => h.toLowerCase());
@@ -226,8 +565,10 @@ export function ingestStatementsFolder(
 
     const isAmex = idxOf("Extended Details") >= 0 && idxOf("Appears On Your Statement As") >= 0;
     const isApple = idxOf("Transaction Date") >= 0 && idxOf("Clearing Date") >= 0 && idxOf("Purchased By") >= 0;
-    const isHeaderless3Col = !normalizeDate(rows[0][0]) ? false : rows[0].length >= 3 && !isNaN(parseAmount(rows[0][2]));
-    const isChecking = idxOf("Balance") >= 0 || /checking|bank|hsbc_transaction/i.test(baseName);
+    const isHeaderless3Col = !normalizeDate(rows[0][0], resolvedLoc) ? false : rows[0].length >= 3 && !isNaN(parseAmount(rows[0][2]));
+    const isChecking =
+      idxOf("Balance", "Closing Balance", "Withdrawal Amt.", "Withdrawal Amt", "Deposit Amt.", "Deposit Amt", "Debit", "Withdrawals") >= 0 ||
+      /checking|chequing|savings|bank|hsbc_transaction|hdfc|icici|sbi|axis|kotak|td_|rbc|scotiabank|bmo|cibc/i.test(baseName);
 
     const startRow = isHeaderless3Col ? 0 : 1;
 
@@ -253,7 +594,7 @@ export function ingestStatementsFolder(
       if (isAmex) {
         source = "AMEX";
         account = "AMEX Card";
-        dateIso = normalizeDate(r[idxOf("Date")] || "");
+        dateIso = normalizeDate(r[idxOf("Date")] || "", resolvedLoc);
         merchant = (r[idxOf("Description")] || "").replace(/\s+/g, " ").trim();
         amount = parseAmount(r[idxOf("Amount")] || "0");
         who = (r[idxOf("Card Member")] || "Household").trim().split(/\s+/)[0] || "Household";
@@ -296,7 +637,7 @@ export function ingestStatementsFolder(
         // HSBC CC / 3-col CSV: Date, Description, Amount (negative = purchase, positive = payment/credit)
         source = /hsbc/i.test(baseName) ? "HSBC_CC" : "CARD";
         account = baseName.replace(/\.csv$/i, "");
-        dateIso = normalizeDate(r[0] || "");
+        dateIso = normalizeDate(r[0] || "", resolvedLoc);
         merchant = (r[1] || "").replace(/\s+/g, " ").trim();
         const rawAmt = parseAmount(r[2] || "0");
         if (!dateIso || !merchant || INTERNAL_CC_PAYMENT_RX.test(merchant)) continue;
@@ -308,15 +649,15 @@ export function ingestStatementsFolder(
         flow = amount < 0 ? "credit" : "outflow";
       } else {
         // Generic Bank Checking OR Generic Credit Card (Chase, Capital One, Citi, Discover, BofA, etc.)
-        const dIdx = idxOf("Date", "Transaction Date", "Post Date", "Posting Date");
-        const mIdx = idxOf("Description", "Merchant", "Name", "Payee", "Details");
-        const aIdx = idxOf("Amount", "Amount (USD)", "Transaction Amount");
-        const debIdx = idxOf("Debit", "Withdrawals");
-        const crdIdx = idxOf("Credit", "Deposits");
+        const dIdx = idxOf("Date", "Transaction Date", "Post Date", "Posting Date", "Value Dt", "Txn Date");
+        const mIdx = idxOf("Description", "Narration", "Particulars", "Transaction Remarks", "Merchant", "Name", "Payee", "Details");
+        const aIdx = idxOf("Amount", "Amount (USD)", "Amount (INR)", "Amount (CAD)", "Transaction Amount");
+        const debIdx = idxOf("Debit", "Withdrawals", "Withdrawal Amt.", "Withdrawal Amt", "Debit Amount");
+        const crdIdx = idxOf("Credit", "Deposits", "Deposit Amt.", "Deposit Amt", "Credit Amount");
         const cIdx = idxOf("Category");
         if (dIdx < 0 || mIdx < 0) continue;
 
-        dateIso = normalizeDate(r[dIdx] || "");
+        dateIso = normalizeDate(r[dIdx] || "", resolvedLoc);
         merchant = (r[mIdx] || "").replace(/\s+/g, " ").trim();
         if (!dateIso || !merchant) continue;
 
@@ -355,99 +696,44 @@ export function ingestStatementsFolder(
         dedup.add(dKey);
       }
 
-      const occKey = `${source}|${account}|${dateIso}|${Math.round(amount * 100)}|${merchant.toUpperCase()}`;
-      const occ = (occCounts.get(occKey) || 0) + 1;
-      occCounts.set(occKey, occ);
-      const stableId = computeStableTxId({
-        source,
-        account,
-        date: dateIso,
-        amount,
+      pushProcessedTxn({
+        dateIso,
         merchant,
-        refId: refId || undefined,
-        occurrence: occ,
-      });
-
-      const cls = classifyDeterministic({
-        raw_merchant: merchant,
-        amex_category: amexCat,
-        apple_category: appleCat,
-        flow,
-        foreign_spend: foreignSpend || undefined,
-        uber_zip: uberZip || undefined,
-        passenger: passenger || undefined,
-      });
-
-      let tier = cls.tier;
-      let category = catLookup.normalizeCategory(cls.category);
-      let unmaskedName = cls.unmasked_merchant;
-      let clsSource: IngestedTxn["classification_source"] = cls.classification_source;
-      let confidence: IngestedTxn["confidence"] = cls.confidence;
-      const tagSet = new Set<string>(cls.tags);
-
-      // Apply cross-year Config/merchant_rules.json during processing!
-      for (const r of merchantRules) {
-        if (matchesMerchantRule(r, merchant, cls.unmasked_merchant)) {
-          if (r.canonical_name) unmaskedName = r.canonical_name;
-          if (r.tier) tier = r.tier;
-          if (r.category) {
-            category = catLookup.normalizeCategory(r.category);
-            if (!r.tier) tier = catLookup.getTierForCategory(category) || tier;
-            clsSource = "rule";
-            confidence = "high";
-            tagSet.delete("needs-llm-review");
-          }
-          for (const rt of normalizeTagList(r.tags)) tagSet.add(rt);
-          rulesMatchedCount += 1;
-          break;
-        }
-      }
-
-      // Attach default category + sublevel tags from Config/categories.json
-      for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
-
-      // Apply report-local transaction override & notes if present
-      const existingOv = localizedOverrides[stableId];
-      if (existingOv?.category) {
-        category = catLookup.normalizeCategory(existingOv.category);
-        tier = existingOv.tier || catLookup.getTierForCategory(category) || tier;
-        clsSource = existingOv.source || "manual";
-        confidence = "high";
-        tagSet.delete("needs-llm-review");
-        for (const ct of catLookup.getTagsForCategory(category)) tagSet.add(ct);
-      } else if (existingOv?.tier) {
-        tier = existingOv.tier;
-      }
-      if (existingOv?.tags?.length) {
-        for (const lt of normalizeTagList(existingOv.tags)) tagSet.add(lt);
-      }
-
-      txns.push({
-        id: stableId,
-        ...(refId ? { ref_id: refId } : {}),
-        date: dateIso,
-        ym: dateIso.slice(0, 7),
-        account,
+        amount,
         source,
+        account,
         who,
-        merchant,
-        unmasked_merchant: existingOv?.canonical_merchant || unmaskedName,
-        ...(amexCat ? { amex_category: amexCat } : {}),
-        ...(passenger ? { passenger } : {}),
-        ...(uberZip ? { uber_zip: uberZip } : {}),
-        ...(foreignSpend ? { foreign_spend: foreignSpend } : {}),
-        ...(cityState ? { city_state: cityState } : {}),
-        tags: [...tagSet].sort(),
-        tier,
-        category,
-        subcategory: amexCat || appleCat || category,
-        amount,
         flow,
-        classification_source: clsSource,
-        confidence,
-        ...(existingOv?.notes ? { notes: existingOv.notes } : {}),
-        ...(existingOv ? { user_override: { ...existingOv } } : {}),
+        refId: refId || undefined,
+        amexCat: amexCat || undefined,
+        appleCat: appleCat || undefined,
+        passenger: passenger || undefined,
+        uberZip: uberZip || undefined,
+        foreignSpend: foreignSpend || undefined,
+        cityState: cityState || undefined,
       });
+      parsedFromFile++;
+    }
+
+    if (parsedFromFile > 0) {
+      filesProcessed.push(baseName);
+    } else if (llmExtractedCache[baseName]?.transactions?.length) {
+      ingestCachedLlmEntry(llmExtractedCache[baseName]);
+    } else {
+      needsLlmExtraction.push({
+        file_path: filePath,
+        file_name: baseName,
+        ext,
+        size_bytes: sizeBytes,
+        reason: "Unknown bank CSV layout (0 transactions matched standard columns) — needs Gemini extraction",
+      });
+    }
+  }
+
+  // Also include any LLM-extracted statements in cache whose source file was moved/imported standalone
+  for (const [k, entry] of Object.entries(llmExtractedCache)) {
+    if (!consumedCacheKeys.has(k) && entry?.transactions?.length) {
+      ingestCachedLlmEntry(entry);
     }
   }
 
@@ -510,7 +796,7 @@ export function ingestStatementsFolder(
       net_2027: runRate,
       status: hiked ? "audit" : /ANNUAL FEE|GOODRX|DEEPSTASH|AUDIBLE/i.test(latest.merchant) ? "cut" : "keep",
       flag: hiked
-        ? `Price increased from $${earliest.amount.toFixed(2)} → $${latest.amount.toFixed(2)}`
+        ? `Price increased from ${fmtCur(earliest.amount)} → ${fmtCur(latest.amount)}`
         : `${months.size} billing cycle${months.size > 1 ? "s" : ""} detected`,
       action: meta?.method || "Review usage before next billing cycle",
       savings: hiked || /ANNUAL FEE/i.test(latest.merchant) ? runRate : 0,
@@ -581,6 +867,16 @@ export function ingestStatementsFolder(
   const maxDate = txns.length ? txns[0].date : "";
 
   const alerts: any[] = [];
+  if (needsLlmExtraction.length > 0) {
+    alerts.push({
+      id: "A-LLM-DOCS",
+      severity: "critical",
+      deadline: "LLM Extraction Queue",
+      title: `${needsLlmExtraction.length} Statement File${needsLlmExtraction.length === 1 ? "" : "s"} Need Gemini Extraction (PDF / Unknown Format)`,
+      amount: 0,
+      detail: `Deterministic readers could not parse: ${needsLlmExtraction.map((d) => d.file_name).join(", ")}. Click "Extract Unparsed Docs with Gemini" in Setup so Gemini reads each PDF/Excel/unknown CSV via read_file and imports it with manage_workspace(action='import_extracted').`,
+    });
+  }
   if (unmappedCount > 0) {
     alerts.push({
       id: "A-UNMAPPED",
@@ -612,11 +908,13 @@ export function ingestStatementsFolder(
       rules_applied_at_ingest: rulesMatchedCount,
       period: minDate && maxDate ? `${minDate} – ${maxDate}` : reportName || "Loaded Statements",
       generated: new Date().toISOString().slice(0, 10),
-      verified_checks: `Deterministic Reprocess (${files.length} CSV file${files.length === 1 ? "" : "s"}, ${merchantRules.length} Config rules)`,
+      verified_checks: `Deterministic + LLM Reprocess (${filesProcessed.length} file${filesProcessed.length === 1 ? "" : "s"}, ${merchantRules.length} Config rules${needsLlmExtraction.length ? `, ${needsLlmExtraction.length} pending LLM doc(s)` : ""})`,
       itemized_coverage_pct: 100,
       report_path: analysesDir ? path.join(analysesDir, "Household_Financial_Summary.md") : "",
       is_demo: false,
-      files_processed: files.map((f) => path.basename(f)),
+      files_processed: filesProcessed,
+      llm_cached_files: llmCachedFiles,
+      needs_llm_extraction: needsLlmExtraction,
     },
     kpis: {
       external_inflows: externalInflows,
@@ -659,10 +957,11 @@ export function ingestStatementsFolder(
     const md = [
       `# ${reportName ? `${reportName} ` : ""}Household Financial Summary (${dataset.meta.period})`,
       ``,
+      `- **Currency / Locale:** \`${resolvedCur}\` (\`${resolvedLoc}\`)`,
       `- **Statements Processed:** ${files.length} CSV file(s) from \`${statementsDir}\``,
       `- **Total Transactions:** ${txns.length} (${detCount} deterministic, ${unmappedCount} unmapped/needs LLM review)`,
-      `- **External Inflows:** $${externalInflows.toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
-      `- **Total Net Spend / Outflows:** $${totalOutflow.toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
+      `- **External Inflows:** ${fmtCur(externalInflows)}`,
+      `- **Total Net Spend / Outflows:** ${fmtCur(totalOutflow)}`,
       `- **Subscriptions Auto-Detected:** ${subscriptions.length}`,
       `- **Trips Auto-Detected:** ${detectedTrips.length}`,
     ].join("\n");
@@ -670,7 +969,9 @@ export function ingestStatementsFolder(
   }
 
   return {
-    files_processed: files.map((f) => path.basename(f)),
+    files_processed: filesProcessed,
+    llm_cached_files: llmCachedFiles,
+    needs_llm_extraction: needsLlmExtraction,
     total_transactions: txns.length,
     deterministic_count: detCount,
     unmapped_count: unmappedCount,

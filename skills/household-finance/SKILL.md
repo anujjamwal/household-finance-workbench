@@ -24,9 +24,14 @@ Once folders are provided, call:
 2. `manage_workspace(action="reprocess")` to run the **Stage 1 Deterministic Ingestion & Categorization Pipeline** using cross-year `Config/merchant_rules.json` and `Config/categories.json`.
 3. `open_finance_dashboard(tab="overview")` to show the live dashboard.
 
-## Hybrid Categorization & Config Workflow
-- **Stage 1 (Deterministic — Automatic on Reprocess):** Vendor unmasking (`AplPay`, `TST*`, `SQ *`, `SP `, `PAYPAL *`, etc.), internal CC-payment deduplication, cross-year `Config/merchant_rules.json` (Substring & Regex + custom `#tags`), `Config/categories.json` alias normalization & default parent/sublevel tags (including unified **Dining** → `1. Dining — Restaurants & Dining` [merged with Cafes & Bakeries] and `2. Dining — Food Delivery`), recurring subscription detection, and travel trip auto-detection.
-- **Stage 2 (LLM — Only for Unmapped / Low-Confidence Charges):**
+## Hybrid Categorization & Multi-Format LLM Statement Extraction
+- **Stage 1 (Deterministic Readers — 0 Tokens):** Parses `.csv`, `.tsv`, and `.ofx`/`.qfx`/`.qbo` across AMEX, Apple Card, HSBC, Chase, Capital One, Citi, Discover, BofA, Indian banks (`Narration`/`Withdrawal Amt.`/`Deposit Amt.`/`DR`/`CR`), Canadian banks (`TD`/`RBC`/`BMO`/`CIBC`/`Scotiabank`), and generic bank layouts. Applies vendor unmasking (`AplPay`, `TST*`, `SQ *`, `SP `, `PAYPAL *`, etc.), internal CC-payment deduplication, cross-year `Config/merchant_rules.json` (Substring & Regex + custom `#tags`), `Config/categories.json` normalization & default tags, recurring subscription detection, and travel trip auto-detection.
+- **Stage 1B (LLM Fallback for PDFs, Excel & Unknown Bank Formats):**
+  - Whenever `manage_workspace(action="reprocess")` or `get_finance_summary(section="setup")` reports files in `pending_statement_docs` (`.pdf` statements, `.xlsx`/`.xls` spreadsheets, `.txt`, or unknown-bank `.csv` layouts):
+  1. Read each file directly using Antigravity's native multimodal **`read_file`** tool (`DocumentOptions` for PDFs, `SpreadsheetOptions` for Excel, or text read for unknown CSVs).
+  2. Extract every transaction accurately (`date` in `YYYY-MM-DD`, `merchant`, `amount`, `flow`: `"outflow"|"inflow"|"credit"`, optional `category`/`ref_id`/`notes`) and cross-check totals against the statement summary.
+  3. Call **`manage_workspace(action="import_extracted", source_file=..., account=..., source="BANK"|"CARD", who=..., transactions=[...])`**. This caches the extraction in `Analyses/<report_name>/llm_extracted_statements.json` and merges it into the deterministic pipeline so future reprocesses reuse it with zero extra LLM calls.
+- **Stage 2 (LLM — Only for Unmapped / Low-Confidence Merchants):**
   1. Call `get_finance_summary(section="unmapped")` (or `query_transactions(classification_status="unmapped")`) to inspect remaining unmapped / ambiguous merchants.
   2. If Gmail is enabled, optionally search `gmail readonly search` for cryptic PayPal/Amazon/Check descriptors.
   3. Persist clean reusable Substring or Regex rules (with optional `#tags`) into `Config/merchant_rules.json` via `manage_merchant_mapping(action="batch_save", rules=[...])`, or recategorize a specific expense (by its stable unique `TX-...` ID) with localized notes/tags via `recategorize_transaction(...)`.
@@ -39,7 +44,7 @@ Once folders are provided, call:
 - **`manage_merchant_mapping`**: Manages shared cross-year `Config/`: `save` / `batch_save` / `delete` Substring & Regex rules with `#tags` in `Config/merchant_rules.json`, AND `save_category` / `delete_category` for customizable breakdown parent categories & sublevels in `Config/categories.json`.
 - **`manage_subscription`**: `update_status`, `add`, or `toggle_alert`.
 - **`manage_trips`**: `save_trip`, `delete_trip`, `toggle_rollup`, or `assign_tx`.
-- **`manage_workspace`**: `configure` (set `statements_dir`, `analyses_dir`, `config_dir`, `active_report_name`, `statements_year`, home region, Gmail/Drive preferences), `reprocess` (re-ingest CSVs using `Config/` rules & preserving localized overrides/notes), or `save_report` (write Markdown report into `Analyses/<report_name>/reports/`).
+- **`manage_workspace`**: `configure` (set `statements_dir`, `analyses_dir`, `config_dir`, `active_report_name`, `statements_year`, `currency` [`USD`/`INR`/`CAD`/`EUR`/`GBP`/etc.], `locale` [`en-US`/`en-IN`/`en-CA`/etc.], home region, Gmail/Drive preferences), `reprocess` (re-ingest CSVs using `Config/` rules & preserving localized overrides/notes), or `save_report` (write Markdown report into `Analyses/<report_name>/reports/`).
 
 ## Issues & Feedback
 Direct users to report bugs or request new bank CSV parsers at:

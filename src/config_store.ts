@@ -37,6 +37,58 @@ export interface MerchantRule {
   updated_at: string;
 }
 
+export interface CurrencyPreset {
+  code: string;
+  label: string;
+  symbol: string;
+  defaultLocale: string;
+}
+
+export const SUPPORTED_CURRENCIES: CurrencyPreset[] = [
+  { code: "USD", label: "USD — US Dollar ($)", symbol: "$", defaultLocale: "en-US" },
+  { code: "INR", label: "INR — Indian Rupee (₹)", symbol: "₹", defaultLocale: "en-IN" },
+  { code: "CAD", label: "CAD — Canadian Dollar (CA$)", symbol: "CA$", defaultLocale: "en-CA" },
+  { code: "EUR", label: "EUR — Euro (€)", symbol: "€", defaultLocale: "de-DE" },
+  { code: "GBP", label: "GBP — British Pound (£)", symbol: "£", defaultLocale: "en-GB" },
+  { code: "AUD", label: "AUD — Australian Dollar (A$)", symbol: "A$", defaultLocale: "en-AU" },
+  { code: "SGD", label: "SGD — Singapore Dollar (S$)", symbol: "S$", defaultLocale: "en-SG" },
+  { code: "AED", label: "AED — UAE Dirham (AED)", symbol: "AED", defaultLocale: "en-AE" },
+  { code: "JPY", label: "JPY — Japanese Yen (¥)", symbol: "¥", defaultLocale: "ja-JP" },
+];
+
+export function resolveCurrencyLocale(currency?: string, locale?: string): { currency: string; locale: string; symbol: string } {
+  const code = (currency || "USD").trim().toUpperCase();
+  const preset = SUPPORTED_CURRENCIES.find((c) => c.code === code);
+  const resolvedCode = preset ? preset.code : /^[A-Z]{3}$/.test(code) ? code : "USD";
+  const resolvedLocale = (locale && locale.trim() && locale !== "auto") ? locale.trim() : (preset?.defaultLocale || "en-US");
+  const symbol = preset?.symbol || resolvedCode;
+  return { currency: resolvedCode, locale: resolvedLocale, symbol };
+}
+
+export function formatMoney(amount: number, currency = "USD", locale = "", decimals = 2): string {
+  const { currency: c, locale: loc, symbol } = resolveCurrencyLocale(currency, locale);
+  const val = Number.isFinite(amount) ? amount : 0;
+  const maxFrac = c === "JPY" ? 0 : decimals;
+  try {
+    if (c === "CAD" || c === "AUD" || c === "SGD") {
+      const absStr = new Intl.NumberFormat(loc, {
+        minimumFractionDigits: maxFrac,
+        maximumFractionDigits: maxFrac,
+      }).format(Math.abs(val));
+      return `${val < 0 ? "-" : ""}${symbol}${absStr}`;
+    }
+    return new Intl.NumberFormat(loc, {
+      style: "currency",
+      currency: c,
+      currencyDisplay: "narrowSymbol",
+      minimumFractionDigits: maxFrac,
+      maximumFractionDigits: maxFrac,
+    }).format(val);
+  } catch {
+    return `${val < 0 ? "-" : ""}${symbol}${Math.abs(val).toLocaleString("en-US", { minimumFractionDigits: maxFrac, maximumFractionDigits: maxFrac })}`;
+  }
+}
+
 export function slugifyId(input: string): string {
   return (input || "")
     .toLowerCase()

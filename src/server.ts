@@ -12,18 +12,29 @@ import {
 import {
   buildCategoryLookup,
   CategoryGroup,
+  formatMoney,
   formatSublevelFullName,
   loadCategoriesConfig,
   loadMerchantRulesConfig,
   matchesMerchantRule,
   MerchantRule,
   normalizeTagList,
+  resolveCurrencyLocale,
   saveCategoriesConfig,
   saveMerchantRulesConfig,
   slugifyId,
+  SUPPORTED_CURRENCIES,
   validateRulePattern,
 } from "./config_store.js";
-import { computeStableTxId, ingestStatementsFolder, LocalizedTxOverride } from "./ingest.js";
+import {
+  computeStableTxId,
+  findStatementFiles,
+  ingestStatementsFolder,
+  loadLlmExtractedStatements,
+  LocalizedTxOverride,
+  PendingStatementDoc,
+  saveLlmExtractedStatement,
+} from "./ingest.js";
 
 const APP_URI = "ui://household-finance/dashboard.html";
 const GITHUB_REPO_URL = "https://github.com/anujjamwal/household-finance-workbench";
@@ -65,6 +76,8 @@ interface WorkspaceConfig {
   config_dir?: string;
   active_report_name?: string;
   statements_year?: string;
+  currency?: string;
+  locale?: string;
   custom_dataset_path?: string;
   home_city_keywords: string[];
   home_zips: string[];
@@ -335,6 +348,8 @@ function loadWorkspaceConfig(): WorkspaceConfig {
         config_dir: parsed.config_dir ?? "",
         active_report_name: parsed.active_report_name ?? "",
         statements_year: parsed.statements_year ?? "",
+        currency: parsed.currency ?? "USD",
+        locale: parsed.locale ?? "",
         custom_dataset_path: parsed.custom_dataset_path,
         home_city_keywords: parsed.home_city_keywords ?? [],
         home_zips: parsed.home_zips ?? [],
@@ -1418,12 +1433,44 @@ function buildLiveModel() {
   const existingMetaReport = raw.meta?.report_path && fs.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
   const effectiveReportPath = fileReports[0]?.file_path || existingMetaReport || "";
 
+  const curLoc = resolveCurrencyLocale(cfg.currency, cfg.locale);
+
+  // Discover any pending PDF / Excel / unparsed statement docs in effective_statements_dir
+  const pendingDocsMap = new Map<string, PendingStatementDoc>();
+  for (const d of (raw.meta?.needs_llm_extraction || []) as PendingStatementDoc[]) {
+    if (d?.file_name) pendingDocsMap.set(d.file_name, d);
+  }
+  if (!cfg.use_demo_data && eff.effective_statements_dir && fs.existsSync(eff.effective_statements_dir)) {
+    const llmCache = loadLlmExtractedStatements(eff.effective_analyses_dir || cfg.analyses_dir);
+    for (const fp of findStatementFiles(eff.effective_statements_dir)) {
+      const bn = path.basename(fp);
+      const ext = path.extname(bn).toLowerCase();
+      if ((ext === ".pdf" || ext === ".xlsx" || ext === ".xls" || ext === ".txt") && !llmCache[bn]?.transactions?.length && !pendingDocsMap.has(bn)) {
+        let size_bytes = 0;
+        try { size_bytes = fs.statSync(fp).size; } catch { /* ignore */ }
+        pendingDocsMap.set(bn, {
+          file_path: fp,
+          file_name: bn,
+          ext,
+          size_bytes,
+          reason: ext === ".pdf" ? "PDF statement — needs Gemini extraction" : "Spreadsheet/text statement — needs Gemini extraction",
+        });
+      }
+    }
+  }
+  const pendingStatementDocs = [...pendingDocsMap.values()];
+
   return {
     meta: {
       ...(raw.meta || {}),
       report_path: effectiveReportPath,
       analyses_dir: eff.effective_analyses_dir || cfg.analyses_dir || "",
       config_dir: effCfg.configDir,
+      currency: curLoc.currency,
+      locale: curLoc.locale,
+      currency_symbol: curLoc.symbol,
+      supported_currencies: SUPPORTED_CURRENCIES,
+      pending_statement_docs: pendingStatementDocs,
       active_report_name: eff.effective_report_name,
       effective_statements_dir: eff.effective_statements_dir,
       effective_statements_year: eff.effective_statements_year,
@@ -1708,7 +1755,7 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
 
 const server = new McpServer({
   name: "household-finance",
-  version: "2.5.0",
+  version: "2.6.0",
 });
 
 // UI Resource
@@ -1757,11 +1804,12 @@ server.registerTool(
     const structured = makeDashboardPayload(args);
     const k = structured.kpis;
     const cs = structured.classification_stats;
+    const f = (n: number) => formatMoney(n, structured.meta.currency, structured.meta.locale, 2);
     const modeNote = structured.meta.is_demo ? " [DEMO MODE — configure folders in Setup]" : "";
     const text = [
-      `Opened Household Finance Workbench (tab: ${structured.initialView.tab})${modeNote}.`,
-      `- External Inflows: $${k.external_inflows.toLocaleString("en-US", { minimumFractionDigits: 2 })} | Total Net Outflows: $${k.total_economic_outflow.toLocaleString("en-US", { minimumFractionDigits: 2 })}`,
-      `- Categorization: ${cs.rule_count} rules, ${cs.deterministic_count} deterministic, ${cs.manual_llm_count} manual/LLM, ${cs.unmapped_count} unmapped ($${cs.unmapped_total.toLocaleString("en-US", { minimumFractionDigits: 2 })}).`,
+      `Opened Household Finance Workbench (tab: ${structured.initialView.tab}, currency: ${structured.meta.currency}/${structured.meta.locale})${modeNote}.`,
+      `- External Inflows: ${f(k.external_inflows)} | Total Net Outflows: ${f(k.total_economic_outflow)}`,
+      `- Categorization: ${cs.rule_count} rules, ${cs.deterministic_count} deterministic, ${cs.manual_llm_count} manual/LLM, ${cs.unmapped_count} unmapped (${f(cs.unmapped_total)}).`,
     ].join("\n");
     return { content: [{ type: "text", text }], structuredContent: structured };
   }
@@ -1809,13 +1857,14 @@ server.registerTool(
   async (args) => {
     const m = buildLiveModel();
     const res = filterTransactions(m.transactions, args);
+    const f = (n: number) => formatMoney(n, m.meta.currency, m.meta.locale, 2);
     const summaryLine =
       res.inflow_count > 0 && res.outflow_count > 0
-        ? `Matched ${res.total_count} transactions (Spend: $${res.outflow_total.toLocaleString("en-US", { minimumFractionDigits: 2 })} across ${res.outflow_count} txns | Inflows: $${res.inflow_total.toLocaleString("en-US", { minimumFractionDigits: 2 })} across ${res.inflow_count} txns | Net Cash Flow: $${res.net_cashflow.toLocaleString("en-US", { minimumFractionDigits: 2 })}).`
-        : `Matched ${res.total_count} transactions totaling $${res.total_amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}.`;
+        ? `Matched ${res.total_count} transactions (Spend: ${f(res.outflow_total)} across ${res.outflow_count} txns | Inflows: ${f(res.inflow_total)} across ${res.inflow_count} txns | Net Cash Flow: ${f(res.net_cashflow)}).`
+        : `Matched ${res.total_count} transactions totaling ${f(res.total_amount)}.`;
     const lines = [
       summaryLine,
-      `Top merchants: ${res.top_merchants.slice(0, 5).map((x) => `${x.merchant} (${x.count}x, $${x.total.toFixed(2)})`).join("; ")}`,
+      `Top merchants: ${res.top_merchants.slice(0, 5).map((x) => `${x.merchant} (${x.count}x, ${f(x.total)})`).join("; ")}`,
     ];
     return { content: [{ type: "text", text: lines.join("\n") }], structuredContent: res };
   }
@@ -1850,7 +1899,7 @@ server.registerTool(
       optimization: { levers: m.levers },
       merchants: { config_dir: m.meta.config_dir, categories_config: m.categories_config, merchant_rules: m.merchant_rules, top_merchants: m.top_merchants },
       reports: { llm_reports: m.llm_reports },
-      setup: { workspace: m.workspace, config_dir: m.meta.config_dir, classification_stats: m.classification_stats, meta: m.meta },
+      setup: { workspace: m.workspace, config_dir: m.meta.config_dir, pending_statement_docs: m.meta.pending_statement_docs || [], classification_stats: m.classification_stats, meta: m.meta },
       unmapped: { classification_stats: m.classification_stats, unmapped_merchants: m.unmapped_merchants },
     };
     const payload = map[section];
@@ -2403,21 +2452,33 @@ server.registerTool(
   }
 );
 
-// Tool 8: Workspace Setup, Statement Reprocessing & Saving LLM Reports
+// Tool 8: Workspace Setup, Statement Reprocessing, LLM Document Import & Saving Reports
+const extractedTxnSchema = z.object({
+  date: z.string().describe("Transaction date (YYYY-MM-DD, DD-Mon-YYYY, or MM/DD/YYYY)"),
+  merchant: z.string().min(1).describe("Raw merchant / description from the statement"),
+  amount: z.number().describe("Positive spend amount (or positive deposit amount when flow='inflow'; negative for credit/refund)"),
+  flow: z.enum(["outflow", "inflow", "credit"]).optional(),
+  category: z.string().optional().describe("Optional Gemini-suggested category if deterministic rules do not match"),
+  ref_id: z.string().optional(),
+  notes: z.string().optional(),
+});
+
 server.registerTool(
   "manage_workspace",
   {
-    title: "Configure Workspace, Reprocess Statements & Save LLM Reports",
+    title: "Configure Workspace, Reprocess Statements, Import LLM-Extracted Docs & Save Reports",
     description:
-      "Configure local folders & integrations (action='configure': statements_dir, analyses_dir, home_city_keywords, home_zips, enable_gmail, enable_gdrive_backup, gdrive_backup_folder, use_demo_data), re-ingest and deterministically classify all CSV statements in statements_dir (action='reprocess'), or save an LLM-generated Markdown financial report into the app & analyses_dir (action='save_report').",
+      "Configure local folders, currency/locale & integrations (action='configure'), re-ingest and deterministically classify statements (action='reprocess' — supports CSV, TSV, OFX/QFX and flags PDF/Excel/unknown bank docs for Gemini), import transactions extracted by Gemini from a PDF/Excel/unknown-bank statement into the persistent cache and merge them into the report (action='import_extracted'), or save a Markdown report (action='save_report').",
     inputSchema: {
-      action: z.enum(["configure", "reprocess", "save_report"]).default("configure"),
+      action: z.enum(["configure", "reprocess", "import_extracted", "save_report"]).default("configure"),
       // configure fields
       statements_dir: z.string().optional().describe("Absolute path to Statements root folder (supports per-year subdirectories like 2025/, 2026/, or flat CSVs)"),
       analyses_dir: z.string().optional().describe("Absolute path to Analyses root folder (each named/annual report lives in its own subdirectory, e.g. Analyses/2026/)"),
       config_dir: z.string().optional().describe("Absolute path to shared cross-year Config/ folder holding categories.json & merchant_rules.json (defaults to sibling Config/ parallel to Statements/ and Analyses/)"),
       active_report_name: z.string().optional().describe("Named/annual report subdirectory under analyses_dir (e.g. '2026', '2025', '2026-Annual-Audit', or '__root__')"),
       statements_year: z.string().optional().describe("Optional year subdirectory under statements_dir (e.g. '2026', '2025', or '__root__')"),
+      currency: z.string().optional().describe("Display currency ISO code (e.g. 'USD', 'INR', 'CAD', 'EUR', 'GBP', 'AUD', 'SGD', 'AED', 'JPY')"),
+      locale: z.string().optional().describe("Display number/date locale (e.g. 'en-US', 'en-IN', 'en-CA', 'en-GB', or '' for auto from currency)"),
       custom_dataset_path: z.string().optional().describe("Optional path to an existing audit_dataset.json"),
       home_city_keywords: z.array(z.string()).optional().describe("Home city/state keywords excluded from Travel Intelligence date-window matching"),
       home_zips: z.array(z.string()).optional().describe("Home ZIP codes excluded from Travel Uber matching"),
@@ -2425,6 +2486,12 @@ server.registerTool(
       enable_gdrive_backup: z.boolean().optional().describe("Allow backing up analyses & overrides to Google Drive via gdrive plugin"),
       gdrive_backup_folder: z.string().optional().describe("Target Google Drive folder name for backups"),
       use_demo_data: z.boolean().optional().describe("Switch between synthetic demo dataset and your local statements/analyses folders"),
+      // import_extracted fields (LLM fallback for PDFs, Excel, or unknown bank formats)
+      source_file: z.string().optional().describe("Filename or full path of the PDF/Excel/unknown-bank statement extracted by Gemini"),
+      account: z.string().optional().describe("Account or card label (e.g. 'HDFC Millennia CC', 'TD Chequing')"),
+      source: z.string().optional().describe("Source type: 'BANK', 'CARD', 'AMEX', 'APPLE', 'HSBC', etc."),
+      who: z.string().optional().describe("Household member name (default 'Household')"),
+      transactions: z.array(extractedTxnSchema).optional().describe("Structured transactions extracted by Gemini for action='import_extracted'"),
       // save_report fields
       title: z.string().optional(),
       report_type: z.string().optional(),
@@ -2436,6 +2503,65 @@ server.registerTool(
   },
   async (args) => {
     const cfg = loadWorkspaceConfig();
+
+    if (args.action === "import_extracted") {
+      const srcRaw = (args.source_file || "").trim();
+      const txList = args.transactions || [];
+      if (!srcRaw || txList.length === 0) {
+        return {
+          content: [{ type: "text", text: "source_file and a non-empty transactions array are required for import_extracted." }],
+          isError: true,
+        };
+      }
+      if (args.statements_dir !== undefined) cfg.statements_dir = args.statements_dir.trim();
+      if (args.analyses_dir !== undefined) cfg.analyses_dir = args.analyses_dir.trim();
+      if (args.config_dir !== undefined) cfg.config_dir = args.config_dir.trim();
+      if (args.active_report_name !== undefined) {
+        const rn = args.active_report_name.trim();
+        cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
+      }
+      cfg.use_demo_data = false;
+      saveWorkspaceConfig(cfg);
+
+      const eff = resolveEffectiveDirs(cfg);
+      const curLoc = resolveCurrencyLocale(cfg.currency, cfg.locale);
+      const analDir = eff.effective_analyses_dir || cfg.analyses_dir || DATA_DIR;
+      const stmtDir = eff.effective_statements_dir || cfg.statements_dir || "";
+      const reportLabel = eff.effective_report_name && eff.effective_report_name !== "__root__" ? eff.effective_report_name : "";
+      const fileName = path.basename(srcRaw);
+
+      const cacheFile = saveLlmExtractedStatement(analDir, {
+        file_name: fileName,
+        file_path: srcRaw.includes(path.sep) ? srcRaw : undefined,
+        account: (args.account || fileName.replace(/\.[^.]+$/, "")).trim(),
+        source: (args.source || "CARD").trim().toUpperCase(),
+        who: (args.who || "Household").trim(),
+        extracted_at: new Date().toISOString(),
+        transactions: txList,
+      });
+
+      const rawPre = loadRawDataset(cfg);
+      const ovPre = loadOverrides(rawPre);
+      const effCfg = loadEffectiveConfig(cfg, ovPre);
+      const result = ingestStatementsFolder(stmtDir || analDir, analDir, cfg.home_city_keywords, reportLabel, effCfg.configDir, curLoc.currency, curLoc.locale);
+      cfg.last_reprocessed_at = new Date().toISOString();
+      cfg.last_reprocess_files = result.files_processed;
+      saveWorkspaceConfig(cfg);
+
+      const updated = makeDashboardPayload({ tab: "transactions" });
+      return {
+        content: [
+          {
+            type: "text",
+            text: [
+              `Imported ${txList.length} Gemini-extracted transaction(s) from "${fileName}" into ${cacheFile} and merged into report "${reportLabel || "root"}".`,
+              `- Total transactions now: ${result.total_transactions} (${result.needs_llm_extraction.length} document(s) still pending LLM extraction).`,
+            ].join("\n"),
+          },
+        ],
+        structuredContent: { ok: true, cache_file: cacheFile, pending_statement_docs: result.needs_llm_extraction, dashboard: updated },
+      };
+    }
 
     if (args.action === "save_report") {
       const title = (args.title || "").trim();
@@ -2494,6 +2620,8 @@ server.registerTool(
       if (args.statements_dir !== undefined) cfg.statements_dir = args.statements_dir.trim();
       if (args.analyses_dir !== undefined) cfg.analyses_dir = args.analyses_dir.trim();
       if (args.config_dir !== undefined) cfg.config_dir = args.config_dir.trim();
+      if (args.currency !== undefined) cfg.currency = resolveCurrencyLocale(args.currency).currency;
+      if (args.locale !== undefined) cfg.locale = args.locale.trim() === "auto" ? "" : args.locale.trim();
       if (args.active_report_name !== undefined) {
         const rn = args.active_report_name.trim();
         cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
@@ -2511,12 +2639,17 @@ server.registerTool(
       if (args.use_demo_data !== undefined) cfg.use_demo_data = args.use_demo_data;
       saveWorkspaceConfig(cfg);
       const eff = resolveEffectiveDirs(cfg);
-      const updated = makeDashboardPayload({ tab: args.active_report_name !== undefined && args.statements_dir === undefined ? "overview" : "setup" });
+      const curLoc = resolveCurrencyLocale(cfg.currency, cfg.locale);
+      const isQuickSwitch =
+        (args.active_report_name !== undefined || args.currency !== undefined) &&
+        args.statements_dir === undefined &&
+        args.analyses_dir === undefined;
+      const updated = makeDashboardPayload({ tab: isQuickSwitch ? "overview" : "setup" });
       return {
         content: [
           {
             type: "text",
-            text: `Saved workspace settings: report="${eff.effective_report_name || "(root)"}", statements="${eff.effective_statements_dir || "(unset)"}", analyses="${eff.effective_analyses_dir || "(unset)"}", config="${eff.effective_config_dir || "(demo)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`,
+            text: `Saved workspace settings: currency=${curLoc.currency} (${curLoc.locale}), report="${eff.effective_report_name || "(root)"}", statements="${eff.effective_statements_dir || "(unset)"}", analyses="${eff.effective_analyses_dir || "(unset)"}", config="${eff.effective_config_dir || "(demo)"}", gmail=${cfg.enable_gmail}, gdrive_backup=${cfg.enable_gdrive_backup}, demo=${cfg.use_demo_data}.`,
           },
         ],
         structuredContent: { ok: true, workspace: cfg, resolved: eff, dashboard: updated },
@@ -2527,6 +2660,8 @@ server.registerTool(
     if (args.statements_dir !== undefined) cfg.statements_dir = args.statements_dir.trim();
     if (args.analyses_dir !== undefined) cfg.analyses_dir = args.analyses_dir.trim();
     if (args.config_dir !== undefined) cfg.config_dir = args.config_dir.trim();
+    if (args.currency !== undefined) cfg.currency = resolveCurrencyLocale(args.currency).currency;
+    if (args.locale !== undefined) cfg.locale = args.locale.trim() === "auto" ? "" : args.locale.trim();
     if (args.active_report_name !== undefined) {
       const rn = args.active_report_name.trim();
       cfg.active_report_name = rn === "__root__" ? "__root__" : sanitizeReportName(rn);
@@ -2538,6 +2673,7 @@ server.registerTool(
     cfg.use_demo_data = false;
 
     const eff = resolveEffectiveDirs(cfg);
+    const curLoc = resolveCurrencyLocale(cfg.currency, cfg.locale);
     // Ensure Config/ files are initialized/migrated before running ingestion!
     const rawPre = loadRawDataset(cfg);
     const ovPre = loadOverrides(rawPre);
@@ -2553,7 +2689,7 @@ server.registerTool(
       };
     }
     try {
-      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel, effCfg.configDir);
+      const result = ingestStatementsFolder(stmtDir, analDir, cfg.home_city_keywords, reportLabel, effCfg.configDir, curLoc.currency, curLoc.locale);
       cfg.last_reprocessed_at = new Date().toISOString();
       cfg.last_reprocess_files = result.files_processed;
       saveWorkspaceConfig(cfg);
@@ -2571,9 +2707,12 @@ server.registerTool(
           {
             type: "text",
             text: [
-              `Reprocessed ${result.files_processed.length} CSV file(s) from "${stmtDir}" → "${analDir}"${reportLabel ? ` (Report: ${reportLabel})` : ""}.`,
+              `Reprocessed ${result.files_processed.length} statement file(s) from "${stmtDir}" → "${analDir}"${reportLabel ? ` (Report: ${reportLabel})` : ""}.`,
               `- Transactions: ${result.total_transactions} (${result.deterministic_count} deterministic, ${updated.classification_stats.rule_count} matched by rules, ${updated.classification_stats.unmapped_count} unmapped ready for Gemini LLM review).`,
               `- Auto-detected: ${result.subscriptions_detected} subscriptions, ${result.trips_detected} trips.`,
+              ...(result.needs_llm_extraction.length
+                ? [`- Pending LLM Document Extraction (${result.needs_llm_extraction.length}): ${result.needs_llm_extraction.map((d) => `${d.file_name} (${d.reason})`).join("; ")}. Read each with read_file and import via manage_workspace(action='import_extracted').`]
+                : []),
             ].join("\n"),
           },
         ],
