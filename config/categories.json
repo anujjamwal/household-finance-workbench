@@ -1,0 +1,420 @@
+{
+  "schema_version": 2,
+  "description": "Default tiers, breakdown categories, sublevels, tags, aliases, and semantic roles. Copy or customize in your workspace Config/categories.json.",
+  "tiers": [
+    {
+      "id": "inflows",
+      "name": "0. External Inflows",
+      "role": "inflow"
+    },
+    {
+      "id": "core_living",
+      "name": "1. Core Household Living",
+      "role": "core_living"
+    },
+    {
+      "id": "capital",
+      "name": "2. Custom Home Build & Major Capital",
+      "role": "capital"
+    },
+    {
+      "id": "business",
+      "name": "3. Business & Side Venture",
+      "role": "business"
+    },
+    {
+      "id": "taxes_wealth",
+      "name": "4. Taxes, Remittances & Wealth",
+      "role": "taxes_wealth"
+    },
+    {
+      "id": "unitemized",
+      "name": "5. Other Cards & Unitemized",
+      "role": "unitemized"
+    }
+  ],
+  "system_categories": {
+    "inflow_payroll": {
+      "tier_role": "inflow",
+      "category": "Payroll & Salary",
+      "tags": ["inflow", "payroll"]
+    },
+    "inflow_equity": {
+      "tier_role": "inflow",
+      "category": "Equity & Brokerage Wires",
+      "tags": ["inflow", "equity"]
+    },
+    "inflow_other": {
+      "tier_role": "inflow",
+      "category": "Deposits & Other Inflows",
+      "tags": ["inflow"]
+    },
+    "card_credits": {
+      "tier_role": "core_living",
+      "category": "Card Credits & Rewards Offsets",
+      "tags": ["card-credit"]
+    },
+    "unmapped": {
+      "tier_role": "core_living",
+      "category": "Uncategorized — Needs LLM Review",
+      "tags": ["needs-llm-review"]
+    }
+  },
+  "categories": [
+    {
+      "id": "housing",
+      "name": "Housing",
+      "tier": "1. Core Household Living",
+      "icon": "🏠",
+      "color": "#3b82f6",
+      "tags": ["housing"],
+      "roles": ["fixed_home"],
+      "sublevels": [
+        {
+          "id": "housing-mortgage",
+          "name": "Mortgage, Rent & HOA",
+          "full_name": "Housing — Mortgage, Rent & HOA",
+          "tags": ["housing-mortgage"],
+          "aliases": ["Mortgage", "Rent", "HOA"]
+        }
+      ]
+    },
+    {
+      "id": "kids",
+      "name": "Kids & Childcare",
+      "tier": "1. Core Household Living",
+      "icon": "👶",
+      "color": "#ec4899",
+      "tags": ["kids"],
+      "roles": ["fixed_home", "recurring_candidate"],
+      "sublevels": [
+        {
+          "id": "kids-childcare",
+          "name": "Childcare & Kids Activities",
+          "full_name": "Childcare & Kids Activities",
+          "tags": ["childcare"]
+        }
+      ]
+    },
+    {
+      "id": "dining",
+      "name": "Dining",
+      "tier": "1. Core Household Living",
+      "icon": "🍽️",
+      "color": "#f97316",
+      "tags": ["dining"],
+      "roles": ["dining"],
+      "sublevels": [
+        {
+          "id": "dining-restaurants",
+          "name": "Restaurants & Dining",
+          "full_name": "Dining — Restaurants & Dining",
+          "tags": ["restaurant"],
+          "roles": ["dining"],
+          "aliases": [
+            "Restaurants & Dining",
+            "Coffee, Cafes & Bakeries",
+            "Dining — Restaurants, Cafes & Bakeries",
+            "Restaurant and Dining"
+          ]
+        },
+        {
+          "id": "dining-delivery",
+          "name": "Food Delivery",
+          "full_name": "Dining — Food Delivery",
+          "tags": ["food-delivery"],
+          "roles": ["dining", "food_delivery"],
+          "aliases": ["Food Delivery (Grubhub & Uber Eats)", "Food Delivery"]
+        }
+      ]
+    },
+    {
+      "id": "groceries",
+      "name": "Groceries & Markets",
+      "tier": "1. Core Household Living",
+      "icon": "🛒",
+      "color": "#10b981",
+      "tags": ["groceries"],
+      "roles": ["groceries"],
+      "sublevels": [
+        {
+          "id": "groceries-supermarkets",
+          "name": "Groceries & Supermarkets",
+          "full_name": "Groceries & Supermarkets",
+          "tags": ["supermarket"],
+          "roles": ["groceries"]
+        }
+      ]
+    },
+    {
+      "id": "travel",
+      "name": "Travel",
+      "tier": "1. Core Household Living",
+      "icon": "✈️",
+      "color": "#06b6d4",
+      "tags": ["travel"],
+      "roles": ["travel"],
+      "sublevels": [
+        {
+          "id": "travel-airfare",
+          "name": "Airfare & Airlines",
+          "full_name": "Travel — Airfare & Airlines",
+          "tags": ["airfare"],
+          "roles": ["travel", "travel_airfare"]
+        },
+        {
+          "id": "travel-hotels",
+          "name": "Hotels, Resorts & Lodging",
+          "full_name": "Travel — Hotels, Resorts & Lodging",
+          "tags": ["hotel-lodging"],
+          "roles": ["travel", "travel_lodging"]
+        },
+        {
+          "id": "travel-rental-rail",
+          "name": "Rental Cars, Rail & Visitor Insurance",
+          "full_name": "Travel — Rental Cars, Rail & Visitor Insurance",
+          "tags": ["travel-transit-ins"],
+          "roles": ["travel", "travel_transit"]
+        },
+        {
+          "id": "travel-in-trip",
+          "name": "In-Trip Dining, Groceries & Local",
+          "full_name": "Travel — In-Trip Dining, Groceries & Local",
+          "tags": ["travel-trip"],
+          "roles": ["travel", "travel_in_trip"]
+        }
+      ]
+    },
+    {
+      "id": "transportation",
+      "name": "Transportation",
+      "tier": "1. Core Household Living",
+      "icon": "🚗",
+      "color": "#64748b",
+      "tags": ["transportation"],
+      "roles": ["transportation"],
+      "sublevels": [
+        {
+          "id": "transport-auto",
+          "name": "Auto Loans, Gas & Parking",
+          "full_name": "Transportation — Auto Loans, Gas & Parking",
+          "tags": ["auto-gas"]
+        },
+        {
+          "id": "transport-rideshare",
+          "name": "Uber, Rideshare & Transit",
+          "full_name": "Transportation — Uber, Rideshare & Transit",
+          "tags": ["uber-rideshare"],
+          "roles": ["rideshare"]
+        }
+      ]
+    },
+    {
+      "id": "retail",
+      "name": "Retail, Amazon & Home",
+      "tier": "1. Core Household Living",
+      "icon": "📦",
+      "color": "#8b5cf6",
+      "tags": ["retail-amazon"],
+      "sublevels": [
+        {
+          "id": "retail-general",
+          "name": "Retail, Amazon & Personal Care",
+          "full_name": "Retail, Amazon & Personal Care",
+          "tags": ["shopping"]
+        }
+      ]
+    },
+    {
+      "id": "clothes",
+      "name": "Clothes & Apparel",
+      "tier": "1. Core Household Living",
+      "icon": "👕",
+      "color": "#d946ef",
+      "tags": ["clothes-apparel"],
+      "sublevels": [
+        {
+          "id": "clothes-apparel",
+          "name": "Clothes, Shoes & Apparel",
+          "full_name": "Clothes, Shoes & Apparel",
+          "tags": ["apparel"]
+        }
+      ]
+    },
+    {
+      "id": "utilities",
+      "name": "Utilities & Storage",
+      "tier": "1. Core Household Living",
+      "icon": "⚡",
+      "color": "#eab308",
+      "tags": ["utilities"],
+      "roles": ["fixed_home", "recurring_candidate"],
+      "sublevels": [
+        {
+          "id": "utilities-telecom",
+          "name": "Utilities, Telecom & Storage",
+          "full_name": "Utilities, Telecom & Storage",
+          "tags": ["telecom"]
+        }
+      ]
+    },
+    {
+      "id": "insurance",
+      "name": "Insurance",
+      "tier": "1. Core Household Living",
+      "icon": "🛡️",
+      "color": "#0ea5e9",
+      "tags": ["insurance"],
+      "roles": ["fixed_home"],
+      "sublevels": [
+        {
+          "id": "insurance-policies",
+          "name": "Insurance (Home, Auto & Umbrella)",
+          "full_name": "Insurance (Home, Auto & Umbrella)",
+          "tags": ["policies"]
+        }
+      ]
+    },
+    {
+      "id": "subscriptions",
+      "name": "Subscriptions & Fees",
+      "tier": "1. Core Household Living",
+      "icon": "🔁",
+      "color": "#6366f1",
+      "tags": ["subscription"],
+      "roles": ["subscription", "fixed_home", "recurring_candidate"],
+      "sublevels": [
+        {
+          "id": "subscriptions-media",
+          "name": "Subscriptions, Media, AI Tools & Card Fees",
+          "full_name": "Subscriptions, Media, AI Tools & Card Fees",
+          "tags": ["recurring"]
+        }
+      ]
+    },
+    {
+      "id": "electronics",
+      "name": "Electronics & Tech",
+      "tier": "1. Core Household Living",
+      "icon": "💻",
+      "color": "#14b8a6",
+      "tags": ["electronics"],
+      "sublevels": [
+        {
+          "id": "electronics-hardware",
+          "name": "Electronics & Tech Hardware",
+          "full_name": "Electronics & Tech Hardware",
+          "tags": ["tech"]
+        }
+      ]
+    },
+    {
+      "id": "healthcare",
+      "name": "Healthcare & Pharmacy",
+      "tier": "1. Core Household Living",
+      "icon": "🩺",
+      "color": "#ef4444",
+      "tags": ["healthcare"],
+      "sublevels": [
+        {
+          "id": "healthcare-wellness",
+          "name": "Healthcare, Pharmacy & Wellness",
+          "full_name": "Healthcare, Pharmacy & Wellness",
+          "tags": ["medical"]
+        }
+      ]
+    },
+    {
+      "id": "entertainment",
+      "name": "Entertainment & Rec",
+      "tier": "1. Core Household Living",
+      "icon": "🎟️",
+      "color": "#22c55e",
+      "tags": ["entertainment"],
+      "sublevels": [
+        {
+          "id": "entertainment-rec",
+          "name": "Entertainment & Recreation",
+          "full_name": "Entertainment & Recreation",
+          "tags": ["recreation"]
+        }
+      ]
+    },
+    {
+      "id": "gifts",
+      "name": "Gifts, Charity & Misc",
+      "tier": "1. Core Household Living",
+      "icon": "🎁",
+      "color": "#a855f7",
+      "tags": ["gifts-misc"],
+      "sublevels": [
+        {
+          "id": "gifts-misc",
+          "name": "Gifts, Charity & Misc",
+          "full_name": "Gifts, Charity & Misc",
+          "tags": ["misc"]
+        }
+      ]
+    },
+    {
+      "id": "capital-build",
+      "name": "Home Build & Major Capital",
+      "tier": "2. Custom Home Build & Major Capital",
+      "icon": "🏗️",
+      "color": "#8b5cf6",
+      "tags": ["capital"],
+      "sublevels": [
+        {
+          "id": "capital-home-build",
+          "name": "Home Build, Remodel & Major Purchases",
+          "full_name": "Home Build, Remodel & Major Purchases",
+          "tags": ["home-build"]
+        }
+      ]
+    },
+    {
+      "id": "business",
+      "name": "Business & Side Venture",
+      "tier": "3. Business & Side Venture",
+      "icon": "💼",
+      "color": "#06b6d4",
+      "tags": ["business"],
+      "sublevels": [
+        {
+          "id": "business-ops",
+          "name": "Business Operations & Supplies",
+          "full_name": "Business Operations & Supplies",
+          "tags": ["llc"]
+        }
+      ]
+    },
+    {
+      "id": "taxes-wealth",
+      "name": "Taxes, Remittances & Wealth",
+      "tier": "4. Taxes, Remittances & Wealth",
+      "icon": "🏛️",
+      "color": "#f59e0b",
+      "tags": ["taxes-wealth"],
+      "sublevels": [
+        {
+          "id": "taxes-fed-county",
+          "name": "Federal & County Taxes",
+          "full_name": "Federal & County Taxes",
+          "tags": ["taxes"]
+        },
+        {
+          "id": "remittances",
+          "name": "International Remittances",
+          "full_name": "International Remittances",
+          "tags": ["remittance"]
+        },
+        {
+          "id": "investments",
+          "name": "Investments & Brokerage",
+          "full_name": "Investments & Brokerage",
+          "tags": ["investing"]
+        }
+      ]
+    }
+  ]
+}

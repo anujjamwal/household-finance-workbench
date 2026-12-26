@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "description": "Statement format detection, column aliases, checking/card heuristics, and internal transfer filters. Override or extend in your workspace Config/bank_formats.json.",
+  "supported_extensions": [".csv", ".tsv", ".ofx", ".qfx", ".qbo", ".pdf", ".xlsx", ".xls", ".txt"],
+  "llm_only_extensions": [".pdf", ".xlsx", ".xls", ".txt"],
+  "internal_payment_patterns": [
+    "AUTOPAY PAYMENT\\s*-\\s*THANK YOU",
+    "MOBILE PAYMENT\\s*-\\s*THANK YOU",
+    "ONLINE PAYMENT\\s*-\\s*THANK YOU",
+    "PAYMENT\\s*-\\s*THANK YOU",
+    "AUTOMATIC PAYMENT\\s*-\\s*THANK",
+    "PAYMENT THANK YOU",
+    "AMEX EPAYMENT",
+    "AMERICAN EXPRESS ACH PMT",
+    "APPLECARD GSBANK PAYMENT",
+    "HSBC BANK USA.*CARD",
+    "ONLINE TRANSFER TO",
+    "ONLINE TRANSFER FROM",
+    "INTERNET TRANSFER",
+    "CRED CLUB",
+    "CREDIT CARD BILL PAYMENT",
+    "CC BILL PAY",
+    "PRE-AUTHORIZED PAYMENT.*CARD"
+  ],
+  "checking_header_columns": [
+    "Balance",
+    "Closing Balance",
+    "Withdrawal Amt.",
+    "Withdrawal Amt",
+    "Deposit Amt.",
+    "Deposit Amt",
+    "Debit",
+    "Withdrawals"
+  ],
+  "checking_filename_patterns": [
+    "checking",
+    "chequing",
+    "savings",
+    "bank",
+    "hsbc_transaction",
+    "hdfc",
+    "icici",
+    "sbi",
+    "axis",
+    "kotak",
+    "td_",
+    "rbc",
+    "scotiabank",
+    "bmo",
+    "cibc"
+  ],
+  "negative_purchase_bank_patterns": [
+    "chase",
+    "bofa",
+    "bank of america",
+    "hsbc"
+  ],
+  "column_aliases": {
+    "date": ["Date", "Transaction Date", "Post Date", "Posting Date", "Value Dt", "Txn Date"],
+    "merchant": ["Description", "Narration", "Particulars", "Transaction Remarks", "Merchant", "Name", "Payee", "Details"],
+    "amount": ["Amount", "Amount (USD)", "Amount (INR)", "Amount (CAD)", "Transaction Amount"],
+    "debit": ["Debit", "Withdrawals", "Withdrawal Amt.", "Withdrawal Amt", "Debit Amount"],
+    "credit": ["Credit", "Deposits", "Deposit Amt.", "Deposit Amt", "Credit Amount"],
+    "category": ["Category"]
+  },
+  "day_first_locale_prefixes": ["en-IN", "en-GB", "en-AU", "en-SG", "de-", "fr-"],
+  "currency_strip_prefixes": [
+    "CA$", "C$", "US$", "A$", "S$", "Rs.", "Rs",
+    "INR", "CAD", "USD", "EUR", "GBP", "AUD", "SGD", "AED", "JPY"
+  ]
+}

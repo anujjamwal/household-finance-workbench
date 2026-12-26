@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "description": "Supported display currencies and locale formatting rules. Override or add new currencies in your workspace Config/currencies.json.",
+  "currencies": [
+    {
+      "code": "USD",
+      "label": "USD — US Dollar ($)",
+      "symbol": "$",
+      "defaultLocale": "en-US",
+      "explicitSymbolPrefix": false,
+      "zeroDecimals": false,
+      "compactUnitStyle": "western"
+    },
+    {
+      "code": "INR",
+      "label": "INR — Indian Rupee (₹)",
+      "symbol": "₹",
+      "defaultLocale": "en-IN",
+      "explicitSymbolPrefix": false,
+      "zeroDecimals": false,
+      "compactUnitStyle": "indian"
+    },
+    {
+      "code": "CAD",
+      "label": "CAD — Canadian Dollar (CA$)",
+      "symbol": "CA$",
+      "defaultLocale": "en-CA",
+      "explicitSymbolPrefix": true,
+      "zeroDecimals": false,
+      "compactUnitStyle": "western"
+    },
+    {
+      "code": "EUR",
+      "label": "EUR — Euro (€)",
+      "symbol": "€",
+      "defaultLocale": "de-DE",
+      "explicitSymbolPrefix": false,
+      "zeroDecimals": false,
+      "compactUnitStyle": "western"
+    },
+    {
+      "code": "GBP",
+      "label": "GBP — British Pound (£)",
+      "symbol": "£",
+      "defaultLocale": "en-GB",
+      "explicitSymbolPrefix": false,
+      "zeroDecimals": false,
+      "compactUnitStyle": "western"
+    },
+    {
+      "code": "AUD",
+      "label": "AUD — Australian Dollar (A$)",
+      "symbol": "A$",
+      "defaultLocale": "en-AU",
+      "explicitSymbolPrefix": true,
+      "zeroDecimals": false,
+      "compactUnitStyle": "western"
+    },
+    {
+      "code": "SGD",
+      "label": "SGD — Singapore Dollar (S$)",
+      "symbol": "S$",
+      "defaultLocale": "en-SG",
+      "explicitSymbolPrefix": true,
+      "zeroDecimals": false,
+      "compactUnitStyle": "western"
+    },
+    {
+      "code": "AED",
+      "label": "AED — UAE Dirham (AED)",
+      "symbol": "AED",
+      "defaultLocale": "en-AE",
+      "explicitSymbolPrefix": false,
+      "zeroDecimals": false,
+      "compactUnitStyle": "western"
+    },
+    {
+      "code": "JPY",
+      "label": "JPY — Japanese Yen (¥)",
+      "symbol": "¥",
+      "defaultLocale": "ja-JP",
+      "explicitSymbolPrefix": false,
+      "zeroDecimals": true,
+      "compactUnitStyle": "western"
+    }
+  ]
+}

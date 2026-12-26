@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "description": "Subscription cancellation guidance and recurring detection heuristics. Override or extend in your workspace Config/subscriptions.json.",
+  "annual_hint_pattern": "ANNUAL|YEARLY|PRIME|FEE",
+  "cut_hint_pattern": "ANNUAL FEE|GOODRX|DEEPSTASH|AUDIBLE",
+  "price_hike_threshold": 1.08,
+  "min_annual_amount": 45,
+  "cancellation_guides": [
+    {
+      "id": "netflix",
+      "pattern": "NETFLIX",
+      "url": "https://www.netflix.com/cancelplan",
+      "method": "Account → Membership → Cancel or downgrade tier."
+    },
+    {
+      "id": "hulu",
+      "pattern": "HULU",
+      "url": "https://secure.hulu.com/account",
+      "method": "Account → Your Subscription → Cancel or pause."
+    },
+    {
+      "id": "disney",
+      "pattern": "DISNEY",
+      "url": "https://www.disneyplus.com/account",
+      "method": "Account → Subscription → Cancel Subscription."
+    },
+    {
+      "id": "spotify",
+      "pattern": "SPOTIFY",
+      "url": "https://www.spotify.com/account/subscription/change/",
+      "method": "Account → Your Plan → Cancel Premium."
+    },
+    {
+      "id": "audible",
+      "pattern": "AUDIBLE",
+      "url": "https://www.audible.com/account/overview",
+      "method": "TIP: Pause membership or spend all unused credits BEFORE cancelling so credits aren't forfeited!"
+    },
+    {
+      "id": "amazon-prime",
+      "pattern": "AMAZON PRIME",
+      "url": "https://www.amazon.com/mc",
+      "method": "Amazon Account → Prime Membership → Manage → End Membership."
+    },
+    {
+      "id": "amazon-kids",
+      "pattern": "AMAZON KIDS",
+      "url": "https://www.amazon.com/yourmembershipsandsubscriptions",
+      "method": "Amazon Memberships & Subscriptions → Cancel Amazon Kids+."
+    },
+    {
+      "id": "walmart-plus",
+      "pattern": "WALMART\\+|WMT PLUS",
+      "url": "https://www.walmart.com/account/wplus/manage",
+      "method": "Manage Membership → Cancel (note: Amex Platinum reimburses Monthly Walmart+ plan)."
+    },
+    {
+      "id": "youtube",
+      "pattern": "YOUTUBE|YT PRIMETIME",
+      "url": "https://www.youtube.com/paid_memberships",
+      "method": "YouTube → Purchases & Memberships → Manage → Deactivate/Cancel."
+    },
+    {
+      "id": "sling",
+      "pattern": "SLING",
+      "url": "https://www.sling.com/my-account",
+      "method": "My Account → Change Subscription → Pause or Cancel."
+    },
+    {
+      "id": "goodrx",
+      "pattern": "GOODRX",
+      "url": "https://www.goodrx.com/gold/account",
+      "method": "Account Settings → Cancel Membership."
+    },
+    {
+      "id": "instacart",
+      "pattern": "INSTACART",
+      "url": "https://www.instacart.com/store/account/manage_instacart_plus",
+      "method": "Disable auto-renew before renewal date."
+    },
+    {
+      "id": "clearme",
+      "pattern": "CLEARME|CLEAR PLUS",
+      "url": "https://my.clearme.com/",
+      "method": "Account → Membership → Cancel or remove family add-ons."
+    },
+    {
+      "id": "public-storage",
+      "pattern": "PUBLIC STORAGE",
+      "url": "https://www.publicstorage.com/login",
+      "method": "Schedule move-out before the 1st of the month (no prorated refunds)."
+    },
+    {
+      "id": "claude",
+      "pattern": "CLAUDE|ANTHROPIC",
+      "url": "https://claude.ai/settings/billing",
+      "method": "Settings → Billing → Cancel Subscription."
+    },
+    {
+      "id": "openai",
+      "pattern": "OPENAI|CHATGPT",
+      "url": "https://chatgpt.com/#settings/Subscription",
+      "method": "Settings → Subscription → Manage → Cancel Plan."
+    },
+    {
+      "id": "apple-subscriptions",
+      "pattern": "APPLE\\.COM\\/BILL|APPLE SERVICES|DEEPSTASH",
+      "url": "https://apps.apple.com/account/subscriptions",
+      "method": "iOS Settings → [Your Name] → Subscriptions → Cancel."
+    },
+    {
+      "id": "verizon",
+      "pattern": "VERIZON",
+      "url": "https://www.verizon.com/signin",
+      "method": "Sign in or chat with Verizon support to disconnect or modify plan."
+    },
+    {
+      "id": "annual-fee",
+      "pattern": "ANNUAL FEE",
+      "url": "",
+      "method": "Call the number on the back of your card to request a retention offer, fee waiver, or downgrade to a $0-fee card."
+    }
+  ]
+}

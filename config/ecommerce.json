@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "description": "E-Commerce marketplace definitions used for automatic E-Commerce Order Breakdowns in the Breakdowns tab. Override or add marketplaces in your workspace Config/ecommerce.json.",
+  "vendors": [
+    {
+      "id": "amazon",
+      "name": "Amazon",
+      "pattern": "\\b(AMAZON|AMZN|AWS MARKETPLACE|KINDLE|AMAZON MARKETPLACE)\\b"
+    },
+    {
+      "id": "flipkart",
+      "name": "Flipkart",
+      "pattern": "\\b(FLIPKART|EKART)\\b"
+    },
+    {
+      "id": "walmart",
+      "name": "Walmart",
+      "pattern": "\\b(WAL-?MART|WALMART\\.COM|WALMART2000)\\b"
+    },
+    {
+      "id": "costco",
+      "name": "Costco",
+      "pattern": "\\b(COSTCO|WWW\\s*COSTCO)\\b"
+    },
+    {
+      "id": "target",
+      "name": "Target",
+      "pattern": "\\b(TARGET\\.COM|TARGET\\s+#|\\bTARGET\\b)\\b"
+    },
+    {
+      "id": "myntra",
+      "name": "Myntra",
+      "pattern": "\\bMYNTRA\\b"
+    },
+    {
+      "id": "nykaa",
+      "name": "Nykaa",
+      "pattern": "\\bNYKAA\\b"
+    },
+    {
+      "id": "canadian-tire",
+      "name": "Canadian Tire",
+      "pattern": "\\bCANADIAN TIRE\\b"
+    },
+    {
+      "id": "etsy",
+      "name": "Etsy",
+      "pattern": "\\bETSY\\b"
+    },
+    {
+      "id": "ebay",
+      "name": "eBay",
+      "pattern": "\\bEBAY\\b"
+    },
+    {
+      "id": "temu",
+      "name": "Temu",
+      "pattern": "\\bTEMU\\b"
+    },
+    {
+      "id": "wayfair",
+      "name": "Wayfair",
+      "pattern": "\\bWAYFAIR\\b"
+    },
+    {
+      "id": "bestbuy",
+      "name": "Best Buy",
+      "pattern": "\\b(BEST\\s*BUY|BESTBUY)\\b"
+    }
+  ]
+}

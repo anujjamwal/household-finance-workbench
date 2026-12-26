@@ -28,9 +28,15 @@ A **local-first** personal & household finance workbench built as an [Antigravit
 - **3-Folder Multi-Year Architecture (`Statements/`, `Analyses/`, `Config/`):**
   - **`Statements/<year>/`:** Organize raw bank & credit card CSVs per year (`2025/`, `2026/`, `2027/`) — or drop flat CSVs directly in `Statements/`.
   - **`Analyses/<report_name>/`:** Each named or annual report (`2025/`, `2026/`, `2026-Annual-Audit/`) lives in its own isolated directory with `audit_dataset.json`, `transaction_overrides.json`, Markdown audit reports, and `reports/`. The **Topbar Report Dropdown** automatically picks up the latest report and switches between years in one click.
-  - **`Config/` (Shared Cross-Year):** Parallel to `Statements/` and `Analyses/`:
-    - `Config/categories.json`: Customizable breakdown parent categories, ordered sublevels, icons, colors, default `#tags`, and legacy aliases.
-    - `Config/merchant_rules.json`: Cross-year **Substring & Regex** merchant rules with custom `#tags`, executed automatically during CSV statement processing across every year.
+  - **`Config/` (Shared Cross-Year & Overridable Defaults):** Parallel to `Statements/` and `Analyses/`. Every domain table ships as clean, contributor-friendly JSON in [`config/`](./config/) and can be overridden or extended in your local `Config/` folder without touching TypeScript:
+    - `categories.json`: Tiers, system categories, customizable parent breakdown categories, ordered sublevels, icons, colors, default `#tags`, legacy aliases, and semantic `roles` (`dining`, `groceries`, `travel`, `rideshare`, `fixed_home`, `recurring_candidate`).
+    - `classifier_rules.json`: Payment-processor unmasking prefixes and Stage 1 deterministic merchant patterns — **decoupled from tiers** (tiers & canonical names resolve dynamically from `categories.json`).
+    - `travel_rules.json`: E-commerce & online exclusions, rideshare patterns, and booking anchor keywords.
+    - `ecommerce.json`: Generic E-Commerce marketplace definitions (`Amazon`, `Flipkart`, `Walmart`, `Costco`, `Target`, `Myntra`, `Nykaa`, `Canadian Tire`, `Best Buy`, `Etsy`, `eBay`, `Temu`, `Wayfair`, etc.) powering the **E-Commerce Order Breakdown** card in **Breakdowns**.
+    - `subscriptions.json`: Cancellation portal URLs, instructions, and price-hike / annual detection thresholds.
+    - `bank_formats.json`: Supported statement extensions, internal payment/transfer filters, column aliases, and checking/card sign heuristics.
+    - `currencies.json`: Supported currencies, symbols, locales, and compact chart unit styles (`western` vs `indian` L/Cr).
+    - `Config/merchant_rules.json`: Your personal cross-year **Substring & Regex** merchant rules with custom `#tags`, executed automatically during statement processing across every year.
 - **Two-Stage Hybrid Categorization:**
   - **Stage 1 (Deterministic, 0 tokens):** Payment processor vendor unmasking (`AplPay`, `TST*`, `SQ *`, `SP `, `PAYPAL *`, etc.), internal CC-payment deduplication, cross-year `Config/merchant_rules.json` (Substring & Regex + tags), high-confidence category/tag rules, subscription detection, and trip clustering.
   - **Stage 2 (Gemini LLM Queue):** Only truly unmapped or cryptic descriptors (e.g. PayPal, paper checks, obscure local shops) enter the **Unmapped Queue** for one-click batch classification with Gemini (which writes reusable rules back to `Config/merchant_rules.json` so future reprocesses run deterministically).
@@ -114,7 +120,7 @@ In the **Rules & Categories** tab:
 
 | Match Mode | Pattern | Canonical Name | Category / Sublevel | Tags |
 | :--- | :--- | :--- | :--- | :--- |
-| `REGEX` | `ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+` | Eastman Credit Union | Housing — Mortgage, Rent & HOA | `#mortgage`, `#fixed-cost` |
+| `REGEX` | `ACH PAYMENT TO PACIFIC CREDIT U-[A-Z0-9]+` | Pacific Credit Union | Housing — Mortgage, Rent & HOA | `#mortgage`, `#fixed-cost` |
 | `REGEX` | `^CHECK\s+#\d+.*` | Paper Check | Gifts, Charity & Misc | `#check` |
 | `SUBSTR` | `WHOLEFDS` | Whole Foods Market | Groceries & Supermarkets | `#groceries` |
 

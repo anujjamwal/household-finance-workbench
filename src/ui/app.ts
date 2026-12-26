@@ -236,6 +236,28 @@ interface ClassificationStats {
   unmapped_total: number;
 }
 
+interface EcommerceBreakdown {
+  id: string;
+  vendor: string;
+  total_orders: number;
+  gross_spend: number;
+  direct_refunds: number;
+  net_spend: number;
+  points_credits?: number;
+  open_returns_risk?: number;
+  buckets: Array<{ name: string; amount: number; count?: number; note?: string }>;
+}
+
+interface CurrencyPreset {
+  code: string;
+  label: string;
+  symbol: string;
+  defaultLocale: string;
+  explicitSymbolPrefix?: boolean;
+  zeroDecimals?: boolean;
+  compactUnitStyle?: "western" | "indian";
+}
+
 interface DashboardPayload {
   initialView?: { tab?: string; search?: string; category?: string; month?: string; trip?: string };
   meta: {
@@ -249,7 +271,8 @@ interface DashboardPayload {
     currency?: string;
     locale?: string;
     currency_symbol?: string;
-    supported_currencies?: Array<{ code: string; label: string; symbol: string; defaultLocale: string }>;
+    supported_currencies?: CurrencyPreset[];
+    tiers_config?: Array<{ id: string; name: string; role?: string }>;
     pending_statement_docs?: Array<{ file_path: string; file_name: string; ext: string; reason: string; size_bytes: number }>;
     active_report_name?: string;
     effective_statements_dir?: string;
@@ -269,13 +292,28 @@ interface DashboardPayload {
   classification_stats: ClassificationStats;
   unmapped_merchants: UnmappedMerchant[];
   kpis: Record<string, number>;
-  tiers: Array<{ tier: string; total: number; categories: Array<{ name: string; hsbc: number; amex: number; apple: number; hsbc_cc: number; total: number; count?: number }> }>;
+  tiers: Array<{
+    tier: string;
+    total: number;
+    categories: Array<{
+      name: string;
+      hsbc: number;
+      amex: number;
+      apple: number;
+      hsbc_cc: number;
+      by_source?: Record<string, number>;
+      total: number;
+      count?: number;
+    }>;
+  }>;
   monthly: Array<{ ym: string; label: string; payroll: number; equity: number; other_in: number; net_sav: number; fixed_bank: number; amex: number; apple: number; hsbc_cc: number }>;
   subscriptions: SubItem[];
   alerts: Array<{ id: string; severity: string; deadline: string; title: string; amount: number; detail: string }>;
   done_alerts?: Record<string, boolean>;
   levers: Array<{ id: string; group: string; name: string; min: number; max: number; default_on: boolean }>;
+  card_perks?: Array<{ perk: string; allowance: number; claimed: number; status: string; note: string }>;
   amex_perks: Array<{ perk: string; allowance: number; claimed: number; status: string; note: string }>;
+  ecommerce_breakdowns?: EcommerceBreakdown[];
   amazon: { total_orders: number; retail_orders: number; digital_orders: number; gross_amex: number; direct_refunds: number; net_amex_before_pts: number; points_credits: number; open_returns_risk: number; buckets: Array<{ name: string; amount: number; note: string }> } | null;
   merchant_rules: MerchantRule[];
   top_merchants: RawMerchantStat[];
@@ -306,6 +344,7 @@ const state = {
   reprocessing: false,
   txViewMode: "list" as "list" | "vendors",
   spendingViewMode: "categories" as "categories" | "vendors",
+  selectedEcomId: "ALL" as string,
   tableSort: {
     trips: { col: "start_date", dir: "asc" as "asc" | "desc" },
     subs: { col: "run_rate_2027", dir: "desc" as "asc" | "desc" },
@@ -339,32 +378,38 @@ const state = {
   attachedLabel: "",
 };
 
-const DEFAULT_CURRENCIES = [
-  { code: "USD", label: "USD — US Dollar ($)", symbol: "$", defaultLocale: "en-US" },
-  { code: "INR", label: "INR — Indian Rupee (₹)", symbol: "₹", defaultLocale: "en-IN" },
-  { code: "CAD", label: "CAD — Canadian Dollar (CA$)", symbol: "CA$", defaultLocale: "en-CA" },
-  { code: "EUR", label: "EUR — Euro (€)", symbol: "€", defaultLocale: "de-DE" },
-  { code: "GBP", label: "GBP — British Pound (£)", symbol: "£", defaultLocale: "en-GB" },
-  { code: "AUD", label: "AUD — Australian Dollar (A$)", symbol: "A$", defaultLocale: "en-AU" },
-  { code: "SGD", label: "SGD — Singapore Dollar (S$)", symbol: "S$", defaultLocale: "en-SG" },
-  { code: "AED", label: "AED — UAE Dirham (AED)", symbol: "AED", defaultLocale: "en-AE" },
-  { code: "JPY", label: "JPY — Japanese Yen (¥)", symbol: "¥", defaultLocale: "ja-JP" },
+const DEFAULT_CURRENCIES: CurrencyPreset[] = [
+  { code: "USD", label: "USD — US Dollar ($)", symbol: "$", defaultLocale: "en-US", explicitSymbolPrefix: false, zeroDecimals: false, compactUnitStyle: "western" },
 ];
 
 const fmtCache = new Map<string, Intl.NumberFormat>();
-function getActiveCurrency(): { currency: string; locale: string; symbol: string } {
+function getActiveCurrency(): {
+  currency: string;
+  locale: string;
+  symbol: string;
+  explicitSymbolPrefix: boolean;
+  zeroDecimals: boolean;
+  compactUnitStyle: "western" | "indian";
+} {
   const currency = (state.data?.meta.currency || state.data?.workspace?.currency || "USD").toUpperCase();
   const preset = (state.data?.meta.supported_currencies || DEFAULT_CURRENCIES).find((c) => c.code === currency);
   const locale = state.data?.meta.locale || state.data?.workspace?.locale || preset?.defaultLocale || "en-US";
   const symbol = state.data?.meta.currency_symbol || preset?.symbol || currency;
-  return { currency, locale, symbol };
+  return {
+    currency,
+    locale,
+    symbol,
+    explicitSymbolPrefix: Boolean(preset?.explicitSymbolPrefix),
+    zeroDecimals: Boolean(preset?.zeroDecimals),
+    compactUnitStyle: preset?.compactUnitStyle || "western",
+  };
 }
 
 const fmt = (n: number, dec = 0) => {
-  const { currency, locale, symbol } = getActiveCurrency();
+  const { currency, locale, symbol, explicitSymbolPrefix, zeroDecimals } = getActiveCurrency();
   const val = Number.isFinite(n) ? n : 0;
-  const maxFrac = currency === "JPY" ? 0 : dec;
-  if (currency === "CAD" || currency === "AUD" || currency === "SGD") {
+  const maxFrac = zeroDecimals ? 0 : dec;
+  if (explicitSymbolPrefix) {
     const nKey = `num|${locale}|${maxFrac}`;
     let numFmt = fmtCache.get(nKey);
     if (!numFmt) {
@@ -393,9 +438,9 @@ const fmt = (n: number, dec = 0) => {
 };
 
 function fmtAxisCompact(v: number): string {
-  const { currency, symbol } = getActiveCurrency();
+  const { compactUnitStyle, symbol } = getActiveCurrency();
   const abs = Math.abs(v);
-  if (currency === "INR") {
+  if (compactUnitStyle === "indian") {
     if (abs >= 10000000) return `${symbol}${(v / 10000000).toFixed(1)}Cr`;
     if (abs >= 100000) return `${symbol}${(v / 100000).toFixed(1)}L`;
     if (abs >= 1000) return `${symbol}${Math.round(v / 1000)}k`;
@@ -404,6 +449,38 @@ function fmtAxisCompact(v: number): string {
   if (abs >= 1000000) return `${symbol}${(v / 1000000).toFixed(1)}M`;
   if (abs >= 1000) return `${symbol}${Math.round(v / 1000)}k`;
   return `${symbol}${Math.round(v)}`;
+}
+
+function getCoreTierName(d: DashboardPayload): string {
+  return (
+    d.meta.tiers_config?.find((t) => t.role === "core_living")?.name ||
+    d.tiers[0]?.tier ||
+    d.facets.tiers[0] ||
+    "1. Core Household Living"
+  );
+}
+
+function getAvailableTierNames(d: DashboardPayload): string[] {
+  const fromCfg = (d.meta.tiers_config || []).filter((t) => t.role !== "inflow").map((t) => t.name);
+  return [...new Set([...fromCfg, ...(d.facets.tiers || [])])];
+}
+
+function formatSourceSummary(bySource?: Record<string, number>, fallback?: { hsbc: number; amex: number; apple: number; hsbc_cc: number }): string {
+  if (bySource && Object.keys(bySource).length > 0) {
+    return Object.entries(bySource)
+      .filter(([, v]) => Math.abs(v) >= 0.01)
+      .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+      .slice(0, 5)
+      .map(([k, v]) => `${esc(k)}: ${fmt(v)}`)
+      .join(" • ");
+  }
+  if (!fallback) return "";
+  const parts: string[] = [];
+  if (Math.abs(fallback.hsbc) >= 0.01) parts.push(`Bank: ${fmt(fallback.hsbc)}`);
+  if (Math.abs(fallback.amex) >= 0.01) parts.push(`AMEX: ${fmt(fallback.amex)}`);
+  if (Math.abs(fallback.apple) >= 0.01) parts.push(`Apple: ${fmt(fallback.apple)}`);
+  if (Math.abs(fallback.hsbc_cc) >= 0.01) parts.push(`Cards: ${fmt(fallback.hsbc_cc)}`);
+  return parts.join(" • ") || `Total: ${fmt(0)}`;
 }
 
 const esc = (s: string) =>
@@ -787,9 +864,10 @@ function renderOverview(): string {
   const detPct = cs.total_spend_txns > 0 ? Math.round(((cs.rule_count + cs.deterministic_count + cs.manual_llm_count) / cs.total_spend_txns) * 100) : 100;
 
   // Data-driven Homepage Category Grid powered directly by Config/categories.json!
-  const coreCats = d.tiers.find((t) => t.tier.startsWith("1."))?.categories || [];
+  const coreTierName = getCoreTierName(d);
+  const coreCats = d.tiers.find((t) => t.tier === coreTierName)?.categories || [];
   const catByName = new Map(coreCats.map((c) => [c.name.toLowerCase(), c]));
-  const cfgCoreGroups = (d.categories_config || []).filter((g) => g.tier.startsWith("1."));
+  const cfgCoreGroups = (d.categories_config || []).filter((g) => g.tier === coreTierName);
   const matchedCoreCatNames = new Set<string>();
 
   const homeCats: Array<{
@@ -1120,9 +1198,58 @@ function renderVendorTable(res: TxnQueryResult): string {
   `;
 }
 
+function renderEcommerceCard(d: DashboardPayload): string {
+  const list = d.ecommerce_breakdowns || [];
+  if (list.length === 0) return "";
+  const activeId = state.selectedEcomId !== "ALL" && list.some((e) => e.id === state.selectedEcomId) ? state.selectedEcomId : (list.length === 1 ? list[0].id : "ALL");
+  const active = activeId === "ALL" ? null : list.find((e) => e.id === activeId) || list[0];
+
+  const totalOrders = active ? active.total_orders : list.reduce((a, e) => a + e.total_orders, 0);
+  const grossSpend = active ? active.gross_spend : list.reduce((a, e) => a + e.gross_spend, 0);
+  const directRefunds = active ? active.direct_refunds : list.reduce((a, e) => a + e.direct_refunds, 0);
+  const netSpend = active ? active.net_spend : list.reduce((a, e) => a + e.net_spend, 0);
+
+  const bars = active
+    ? active.buckets.map((b) => ({ name: b.name, amount: b.amount, note: b.note || (b.count ? `${b.count} txns` : ""), drillVendor: active.vendor }))
+    : list.map((e) => ({
+        name: e.vendor,
+        amount: e.net_spend,
+        note: `${e.total_orders} order${e.total_orders === 1 ? "" : "s"} • Gross ${fmt(e.gross_spend, 2)}${e.direct_refunds ? ` • Refunds ${fmt(e.direct_refunds, 2)}` : ""}`,
+        drillVendor: e.vendor,
+      }));
+  const denom = Math.max(1, Math.abs(netSpend), ...bars.map((b) => Math.abs(b.amount)));
+
+  return `<div class="card">
+    <div class="card-title" style="flex-wrap:wrap;gap:6px;">
+      <span>🛍️ E-Commerce Order Breakdown${active ? ` — ${esc(active.vendor)}` : ""} (${totalOrders} Order${totalOrders === 1 ? "" : "s"})</span>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+        ${list.length > 1 ? `
+          <button class="btn btn-sm ${activeId === "ALL" ? "btn-primary" : ""}" data-ecom-vendor="ALL">All (${list.length})</button>
+          ${list.slice(0, 6).map((e) => `<button class="btn btn-sm ${activeId === e.id ? "btn-primary" : ""}" data-ecom-vendor="${esc(e.id)}">${esc(e.vendor)}</button>`).join("")}
+        ` : ""}
+        <button class="btn btn-sm" data-ask="Analyze my e-commerce spend breakdown via get_finance_summary(section='ecommerce') and highlight refund, return, and consolidation opportunities.">Ask Gemini</button>
+      </div>
+    </div>
+    <div class="kpi-sub" style="margin-bottom:8px;">Gross: ${fmt(grossSpend, 2)} • Direct Refunds: ${fmt(directRefunds, 2)} • Net Spend: ${fmt(netSpend, 2)} <span style="opacity:.8;">(Configured via <code>config/ecommerce.json</code>)</span></div>
+    ${bars.map((b) => {
+      const w = Math.min(100, (Math.abs(b.amount) / denom) * 100);
+      return `<div class="bar-row">
+        <div class="bar-head">
+          <span><strong>${esc(b.name)}</strong></span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <span class="mono">${fmt(b.amount, 2)} (${w.toFixed(0)}%)</span>
+            <button class="btn btn-sm" data-drill-vendor="${esc(b.drillVendor)}">Txns</button>
+          </div>
+        </div>
+        <div class="bar-track"><div class="bar-fill" style="width:${w}%;background:var(--chart-4)"></div></div>
+        ${b.note ? `<div class="kpi-sub">${esc(b.note)}</div>` : ""}
+      </div>`;
+    }).join("")}
+  </div>`;
+}
+
 function renderSpending(): string {
   const d = state.data!;
-  const amz = d.amazon;
   const ti = d.travel_intel;
   const res = state.txResult || d.initialTransactions;
   return `
@@ -1153,17 +1280,7 @@ function renderSpending(): string {
       </div>
       <div class="kpi-sub">${ti.in_trip_tx_count} away-from-home transactions (${fmt(ti.in_trip_total, 2)}: Dining ${fmt(ti.in_trip_dining_total, 0)}, Groceries ${fmt(ti.in_trip_groceries_total, 0)}, Ubers ${fmt(ti.in_trip_uber_total || 0, 0)}, Local ${fmt(ti.in_trip_local_total, 0)}) across ${ti.trips_count} trips.</div>
     </div>` : ""}
-    ${amz ? `<div class="card">
-      <div class="card-title">
-        <span>Amazon Order Breakdown (${amz.total_orders} Orders)</span>
-        <button class="btn btn-sm" data-ask="Analyze my Amazon spend breakdown via get_finance_summary(section='amazon') and highlight refund/optimization opportunities.">Ask Gemini</button>
-      </div>
-      <div class="kpi-sub" style="margin-bottom:8px;">Gross: ${fmt(amz.gross_amex, 2)} • Direct Refunds: ${fmt(amz.direct_refunds, 2)} • Net Before Points: ${fmt(amz.net_amex_before_pts, 2)}</div>
-      ${amz.buckets.map((b) => {
-        const w = (b.amount / Math.max(1, amz.net_amex_before_pts)) * 100;
-        return `<div class="bar-row"><div class="bar-head"><span><strong>${esc(b.name)}</strong></span><span class="mono">${fmt(b.amount, 2)} (${w.toFixed(0)}%)</span></div><div class="bar-track"><div class="bar-fill" style="width:${w}%;background:var(--chart-4)"></div></div><div class="kpi-sub">${esc(b.note)}</div></div>`;
-      }).join("")}
-    </div>` : ""}
+    ${renderEcommerceCard(d)}
     ${d.tiers.map((t) => {
       // Data-driven parent/sublevel grouping powered by Config/categories.json!
       const tierGroups = (d.categories_config || []).filter((g) => g.sublevels.length >= 2);
@@ -1174,6 +1291,7 @@ function renderSpending(): string {
         amex: number;
         apple: number;
         hsbc_cc: number;
+        by_source: Record<string, number>;
         total: number;
         count: number;
         subs: Array<{ sub: CategorySublevel; cat: (typeof t.categories)[number] }>;
@@ -1191,12 +1309,19 @@ function renderSpending(): string {
           }
         }
         if (matchedSubs.length >= 1) {
+          const mergedBySrc: Record<string, number> = {};
+          for (const item of matchedSubs) {
+            for (const [k, v] of Object.entries(item.cat.by_source || {})) {
+              mergedBySrc[k] = (mergedBySrc[k] || 0) + v;
+            }
+          }
           groupedParents.push({
             group: g,
             hsbc: matchedSubs.reduce((a, x) => a + x.cat.hsbc, 0),
             amex: matchedSubs.reduce((a, x) => a + x.cat.amex, 0),
             apple: matchedSubs.reduce((a, x) => a + x.cat.apple, 0),
             hsbc_cc: matchedSubs.reduce((a, x) => a + x.cat.hsbc_cc, 0),
+            by_source: mergedBySrc,
             total: matchedSubs.reduce((a, x) => a + x.cat.total, 0),
             count: matchedSubs.reduce((a, x) => a + (x.cat.count || 0), 0),
             subs: matchedSubs,
@@ -1227,7 +1352,7 @@ function renderSpending(): string {
                 </div>
               </div>
               <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(p.total) / mx * 100)}%;background:${g.color || "var(--chart-1)"}"></div></div>
-              <div class="kpi-sub">Bank: ${fmt(p.hsbc)} • AMEX: ${fmt(p.amex)} • Apple: ${fmt(p.apple)} • Other Cards: ${fmt(p.hsbc_cc)}</div>
+              <div class="kpi-sub">${formatSourceSummary(p.by_source, p)}</div>
               <div style="margin-top:6px;padding-left:14px;border-left:2px solid var(--bd-1);display:flex;flex-direction:column;gap:6px;">
                 ${p.subs.map((item, idx) => `<div>
                     <div class="bar-head">
@@ -1253,7 +1378,7 @@ function renderSpending(): string {
               </div>
             </div>
             <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, Math.abs(c.total) / mx * 100)}%;background:${c.total < 0 ? "var(--c-success)" : "var(--chart-1)"}"></div></div>
-            <div class="kpi-sub">Bank: ${fmt(c.hsbc)} • AMEX: ${fmt(c.amex)} • Apple: ${fmt(c.apple)} • Other Cards: ${fmt(c.hsbc_cc)}</div>
+            <div class="kpi-sub">${formatSourceSummary(c.by_source, c)}</div>
           </div>`;
         }).join("")}
       </div>`;
@@ -1553,9 +1678,11 @@ function renderTransactions(): string {
 function renderCategoriesEditor(): string {
   const d = state.data!;
   const cats = d.categories_config || [];
+  const defaultTier = getCoreTierName(d);
+  const availTiers = getAvailableTierNames(d);
   const ec = state.editingCategory || {
     name: "",
-    tier: "1. Core Household Living",
+    tier: defaultTier,
     icon: "🏷️",
     color: "#3b82f6",
     tags: [],
@@ -1575,13 +1702,7 @@ function renderCategoriesEditor(): string {
         <div class="field"><label>Parent Category Name</label><input id="cat-name" class="input" placeholder="e.g. Dining, Kids, Home Improvement" value="${esc(ec.name || "")}" /></div>
         <div class="field"><label>Tier</label>
           <select id="cat-tier" class="select">
-            ${[
-              "1. Core Household Living",
-              "2. Custom Home Build & Major Capital",
-              "3. Business & Side Venture",
-              "4. Taxes, Remittances & Wealth",
-              "5. Other Credit Cards & Loans",
-            ].map((t) => `<option value="${esc(t)}" ${(ec.tier || "1. Core Household Living") === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+            ${availTiers.map((t) => `<option value="${esc(t)}" ${(ec.tier || defaultTier) === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
           </select>
         </div>
         <div class="field"><label>Icon (Emoji)</label><input id="cat-icon" class="input" style="max-width:90px;" value="${esc(ec.icon || "🏷️")}" /></div>
@@ -1637,7 +1758,7 @@ function renderMerchants(): string {
   const unmapped = d.unmapped_merchants || [];
   const rawList = d.top_merchants.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.canonical_merchant.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
   const unmappedList = unmapped.filter((m) => !q || m.raw_merchant.toLowerCase().includes(q) || m.unmasked_merchant.toLowerCase().includes(q));
-  const er = state.editingRule || { pattern: "", match_mode: "substring", canonical_name: "", tier: "1. Core Household Living", category: d.facets.categories[0] || "", tags: [], is_subscription: false, notes: "" };
+  const er = state.editingRule || { pattern: "", match_mode: "substring", canonical_name: "", tier: getCoreTierName(d), category: d.facets.categories[0] || "", tags: [], is_subscription: false, notes: "" };
   const ruleSort = state.tableSort.rules;
   const sortedRules = sortByCol(rules, ruleSort.col, ruleSort.dir, (r, c) => {
     if (c === "canonical_name") return r.canonical_name;
@@ -1675,7 +1796,7 @@ function renderMerchants(): string {
       <div class="card-title">
         <span>${er.id ? `Edit Merchant Rule (${esc(er.id)})` : "Create Merchant Mapping Rule (Substring or Regex + Tags)"}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to review all unmapped/ambiguous merchants. Use regex rules (match_mode='regex') whenever raw strings contain rotating transaction IDs (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+'), attach helpful tags, and save them in batch to Config/merchant_rules.json using manage_merchant_mapping(action='batch_save', rules=[...]).">🤖 Auto-Classify Unmapped (${unmapped.length}) with Gemini</button>
+          <button class="btn btn-sm btn-primary" data-ask="Call get_finance_summary(section='unmapped') to review all unmapped/ambiguous merchants. Use regex rules (match_mode='regex') whenever raw strings contain rotating transaction IDs (e.g. 'ACH PAYMENT TO PACIFIC CREDIT U-[A-Z0-9]+'), attach helpful tags, and save them in batch to Config/merchant_rules.json using manage_merchant_mapping(action='batch_save', rules=[...]).">🤖 Auto-Classify Unmapped (${unmapped.length}) with Gemini</button>
           ${er.id ? `<button id="mr-clear" class="btn btn-sm">New Rule</button>` : ""}
         </div>
       </div>
@@ -1688,14 +1809,14 @@ function renderMerchants(): string {
           </select>
         </div>
         <div class="field">
-          <label>Pattern (e.g. <code>ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+</code>)</label>
+          <label>Pattern (e.g. <code>ACH PAYMENT TO PACIFIC CREDIT U-[A-Z0-9]+</code>)</label>
           <input id="mr-pat" class="input mono" placeholder="Substring or Regex pattern..." value="${esc(er.pattern || "")}" />
         </div>
-        <div class="field"><label>Clean Canonical Name</label><input id="mr-name" class="input" placeholder="e.g. Eastman Credit Union" value="${esc(er.canonical_name || "")}" /></div>
+        <div class="field"><label>Clean Canonical Name</label><input id="mr-name" class="input" placeholder="e.g. Pacific Credit Union" value="${esc(er.canonical_name || "")}" /></div>
         <div class="field"><label>Target Tier (optional)</label>
           <select id="mr-tier" class="select">
             <option value="">(Auto from Category)</option>
-            ${d.facets.tiers.filter((t) => !t.startsWith("0.")).map((t) => `<option value="${esc(t)}" ${er.tier === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+            ${getAvailableTierNames(d).map((t) => `<option value="${esc(t)}" ${er.tier === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
           </select>
         </div>
         <div class="field"><label>Target Category / Sublevel</label>
@@ -1897,9 +2018,9 @@ function renderOptimizer(): string {
           ${d.levers.map((l) => `<label class="sim-row"><div style="display:flex;align-items:center;gap:8px;"><input type="checkbox" data-lever="${l.id}" ${state.leverState[l.id] ? "checked" : ""} /><span><strong>${esc(l.name)}</strong> <span class="badge badge-muted">${esc(l.group)}</span></span></div><span class="mono" style="color:var(--c-success);font-weight:700;white-space:nowrap;">${l.min === l.max ? fmt(l.min) : `${fmt(l.min)}–${fmt(l.max)}`}</span></label>`).join("") || `<div class="empty-state">No savings levers yet — ask Gemini to generate optimization opportunities.</div>`}
         </div>
       </div>
-      ${d.amex_perks?.length ? `<div class="card">
+      ${(d.card_perks || d.amex_perks)?.length ? `<div class="card">
         <div class="card-title"><span>Card Perks Audit</span></div>
-        ${d.amex_perks.map((p) => {
+        ${(d.card_perks || d.amex_perks).map((p) => {
           const pct = Math.min(100, (p.claimed / Math.max(1, p.allowance)) * 100);
           const col = p.status === "maximized" ? "var(--c-success)" : p.status === "leak" ? "var(--c-danger)" : "var(--c-warn)";
           return `<div class="bar-row"><div class="bar-head"><span><strong>${esc(p.perk)}</strong></span><span class="mono">${fmt(p.claimed, 2)} / ${fmt(p.allowance, 2)}</span></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div><div class="kpi-sub">${esc(p.note)}</div></div>`;
@@ -2379,6 +2500,12 @@ function bindMainEvents() {
       if (state.spendingViewMode === "vendors" && !state.txResult) runTxnQuery();
     });
   });
+  main.querySelectorAll<HTMLElement>("[data-ecom-vendor]").forEach((el) => {
+    el.addEventListener("click", () => {
+      state.selectedEcomId = el.dataset.ecomVendor || "ALL";
+      renderMain();
+    });
+  });
   main.querySelectorAll<HTMLElement>("[data-drill-vendor]").forEach((el) => {
     el.addEventListener("click", () => {
       state.tab = "transactions";
@@ -2613,7 +2740,7 @@ function bindMainEvents() {
   document.getElementById("cat-clear")?.addEventListener("click", () => { state.editingCategory = null; renderMain(); });
   document.getElementById("cat-save")?.addEventListener("click", async () => {
     const name = (document.getElementById("cat-name") as HTMLInputElement)?.value.trim();
-    const tier = (document.getElementById("cat-tier") as HTMLSelectElement)?.value || "1. Core Household Living";
+    const tier = (document.getElementById("cat-tier") as HTMLSelectElement)?.value || getCoreTierName(state.data!);
     const icon = (document.getElementById("cat-icon") as HTMLInputElement)?.value.trim() || "🏷️";
     const color = (document.getElementById("cat-color") as HTMLInputElement)?.value.trim() || "#3b82f6";
     const tags = ((document.getElementById("cat-tags") as HTMLInputElement)?.value || "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -2696,7 +2823,18 @@ function bindMainEvents() {
   main.querySelectorAll<HTMLElement>("[data-prefill-unmapped]").forEach((el) => {
     el.addEventListener("click", () => {
       const u = state.data!.unmapped_merchants.find((m) => m.raw_merchant === el.dataset.prefillUnmapped);
-      if (u) { state.editingRule = { pattern: u.raw_merchant, match_mode: "substring", canonical_name: u.unmasked_merchant, tier: "1. Core Household Living", category: "Dining — Restaurants & Dining", is_subscription: false, notes: "" }; renderMain(); }
+      if (u) {
+        state.editingRule = {
+          pattern: u.raw_merchant,
+          match_mode: "substring",
+          canonical_name: u.unmasked_merchant,
+          tier: getCoreTierName(state.data!),
+          category: state.data!.facets.categories[0] || "",
+          is_subscription: false,
+          notes: "",
+        };
+        renderMain();
+      }
     });
   });
 

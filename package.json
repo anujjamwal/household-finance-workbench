@@ -1,6 +1,6 @@
 {
   "name": "household-finance-workbench",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "Local-first Antigravity MCP App plugin for household financial audits, expense categorization, Travel Intelligence, subscription cancellations, merchant mapping, and Gemini Q&A.",
   "type": "module",
   "license": "MIT",

@@ -6,16 +6,24 @@ import { z } from "zod";
 import {
   classifyDeterministic,
   ClassificationSource,
-  GENERIC_CANCEL_META,
+  compileCancelGuides,
+  createClassifier,
+  findCancellationGuide,
   unmaskVendor,
 } from "./classifier.js";
 import {
   buildCategoryLookup,
+  CategoriesBundle,
   CategoryGroup,
+  CategoryLookup,
   formatMoney,
   formatSublevelFullName,
-  loadCategoriesConfig,
+  loadBankFormatsConfig,
+  loadCategoriesBundle,
+  loadCurrenciesConfig,
+  loadEcommerceConfig,
   loadMerchantRulesConfig,
+  loadTravelRulesConfig,
   matchesMerchantRule,
   MerchantRule,
   normalizeTagList,
@@ -23,7 +31,6 @@ import {
   saveCategoriesConfig,
   saveMerchantRulesConfig,
   slugifyId,
-  SUPPORTED_CURRENCIES,
   validateRulePattern,
 } from "./config_store.js";
 import {
@@ -269,17 +276,17 @@ const DEFAULT_DEMO_RULES: MerchantRule[] = [
   },
 ];
 
-const DEFAULT_ONLINE_EXCLUSIONS = [
-  "AMAZON", "AMZN", "INSTACART", "WALMART.COM", "WALMART2000", "WWW COSTCO", "COSTCO WHSE",
-  "TEMU", "PAYPAL", "GRUBHUB", "UBER EATS", "DOORDASH", "APPLE.COM", "APPLE SERVICES",
-  "CLAUDE", "ANTHROPIC", "OPENAI", "OPENROUTER", "GOOGLE", "NETFLIX", "HULU", "YOUTUBE",
-  "SLING", "GOODRX", "AUDIBLE", "DEEPSTASH", "KINDLE", "CLEARME", "PUBLIC STORAGE",
-  "VERIZON", "DOMINION", "ERIEINSURANCE", "MONTHLY INSTALLMENTS", "PLATINUM ", "MASTERCARD",
-  "HONEYFUND", "CONSULAR", "TIKTOK", "SP ", "WWW.", "SQSP*", "MINT MOBILE", "B&H PHOTO",
-  "EPSON", "LULULEMON", "NORDRACKCOM", "FINISHLINE", "DOLLAR TREE", "HOME DEPOT", "LOWE'S",
-  "TARGET", "UPS ", "USPS", "FEDEX", "WHOLE LATTE", "ARCTERYX", "HELLY HANSEN", "REI.COM",
-  "MIELE", "DREAME", "WMT PLUS", "SHISEIDO", "DAILY CASH ADJUSTMENT",
-];
+export interface EcommerceBreakdown {
+  id: string;
+  vendor: string;
+  total_orders: number;
+  gross_spend: number;
+  direct_refunds: number;
+  net_spend: number;
+  points_credits?: number;
+  open_returns_risk?: number;
+  buckets: Array<{ name: string; amount: number; count?: number; note?: string }>;
+}
 
 const SEED_DEMO_REPORTS: LlmReport[] = [
   {
@@ -308,32 +315,6 @@ function addDays(isoDate: string, delta: number): string {
   const dt = new Date(isoDate + "T12:00:00Z");
   dt.setUTCDate(dt.getUTCDate() + delta);
   return dt.toISOString().slice(0, 10);
-}
-
-// Normalize legacy category names so Dining unifies Restaurants + Cafes/Bakeries and Food Delivery
-function normalizeCategoryName(cat: string): string {
-  const c = (cat || "").trim();
-  if (
-    c === "Restaurants & Dining" ||
-    c === "Coffee, Cafes & Bakeries" ||
-    c === "Dining — Restaurants, Cafes & Bakeries" ||
-    c === "Restaurant and Dining"
-  ) {
-    return "Dining — Restaurants & Dining";
-  }
-  if (c === "Food Delivery (Grubhub & Uber Eats)" || c === "Food Delivery") {
-    return "Dining — Food Delivery";
-  }
-  return c;
-}
-
-function isDiningCategory(cat: string): boolean {
-  return (
-    cat.startsWith("Dining") ||
-    cat === "Restaurants & Dining" ||
-    cat === "Coffee, Cafes & Bakeries" ||
-    cat.includes("Food Delivery")
-  );
 }
 
 export { validateRulePattern };
@@ -381,14 +362,15 @@ function loadWorkspaceConfig(): WorkspaceConfig {
       use_demo_data: false,
     };
   }
+  const demoHome = loadTravelRulesConfig("").default_demo_home;
   return {
     statements_dir: "",
     analyses_dir: "",
     config_dir: "",
     active_report_name: "",
     statements_year: "",
-    home_city_keywords: ["SEATTLE", "BELLEVUE", "WA"],
-    home_zips: ["98101", "98102", "98109", "98004"],
+    home_city_keywords: demoHome.home_city_keywords,
+    home_zips: demoHome.home_zips,
     enable_gmail: true,
     enable_gdrive_backup: false,
     gdrive_backup_folder: "Household Finance Backups",
@@ -599,24 +581,28 @@ function resolveEffectiveDirs(cfg: WorkspaceConfig): {
 // Ensure Config/categories.json and Config/merchant_rules.json exist and stay cleanly synced
 function loadEffectiveConfig(cfg: WorkspaceConfig, ov: UserOverrides): {
   configDir: string;
+  categoriesBundle: CategoriesBundle;
   categories: CategoryGroup[];
   rules: MerchantRule[];
 } {
   const eff = resolveEffectiveDirs(cfg);
   const configDir = eff.effective_config_dir;
   if (!configDir) {
+    const bundle = loadCategoriesBundle("");
     return {
       configDir: "",
-      categories: loadCategoriesConfig(""),
+      categoriesBundle: bundle,
+      categories: bundle.categories,
       rules: ov.merchant_rules,
     };
   }
 
   // Load or initialize Config/categories.json
-  const categories = loadCategoriesConfig(configDir);
+  const categoriesBundle = loadCategoriesBundle(configDir);
+  const categories = categoriesBundle.categories;
   const catFile = path.join(configDir, "categories.json");
   if (!fs.existsSync(catFile)) {
-    try { saveCategoriesConfig(configDir, categories); } catch { /* ignore */ }
+    try { saveCategoriesConfig(configDir, categories, categoriesBundle.tiers, categoriesBundle.system_categories); } catch { /* ignore */ }
   }
 
   // Load Config/merchant_rules.json, migrating existing plugin_data rules once if not yet present
@@ -625,7 +611,7 @@ function loadEffectiveConfig(cfg: WorkspaceConfig, ov: UserOverrides): {
     rules = [...ov.merchant_rules];
     try { saveMerchantRulesConfig(configDir, rules); } catch { /* ignore */ }
   }
-  return { configDir, categories, rules };
+  return { configDir, categoriesBundle, categories, rules };
 }
 
 function resolveActiveDatasetPath(cfg: WorkspaceConfig): { datasetPath: string; isDemo: boolean } {
@@ -920,10 +906,27 @@ function buildLiveModel() {
   const analysesTxOv = loadAnalysesTxOverrides(cfg);
   const effCfg = loadEffectiveConfig(cfg, ov);
   const categoriesConfig = effCfg.categories;
-  const catLookup = buildCategoryLookup(categoriesConfig);
+  const catLookup = buildCategoryLookup(effCfg.categoriesBundle);
+  const classifier = createClassifier(effCfg.configDir, catLookup);
+  const travelCfg = loadTravelRulesConfig(effCfg.configDir);
+  const cancelGuides = compileCancelGuides(effCfg.configDir);
+  const ecomCfg = loadEcommerceConfig(effCfg.configDir);
+  const currenciesList = loadCurrenciesConfig(effCfg.configDir);
+  const bankFmt = loadBankFormatsConfig(effCfg.configDir);
   const rules = effCfg.rules;
+
+  const rideshareIncludeRx = (() => {
+    try { return new RegExp(travelCfg.rideshare_include_pattern, "i"); }
+    catch { return /\b(UBER|LYFT)\b/i; }
+  })();
+  const rideshareExcludeUpper = travelCfg.rideshare_exclude_keywords.map((k) => k.toUpperCase()).filter(Boolean);
+  const foreignRideshareUpper = travelCfg.foreign_rideshare_keywords.map((k) => k.toUpperCase()).filter(Boolean);
+  const bookingAnchorsUpper = travelCfg.booking_anchor_keywords.map((k) => k.toUpperCase()).filter(Boolean);
+  const unmappedSysCat = catLookup.getSystemCategory("unmapped").category;
+  const travelInTripCat = catLookup.getCategoryByRole("travel_in_trip") || "Travel — In-Trip Dining, Groceries & Local";
+
   const homeExclusions = [
-    ...DEFAULT_ONLINE_EXCLUSIONS,
+    ...travelCfg.online_exclusions.map((k) => k.toUpperCase()).filter(Boolean),
     ...cfg.home_city_keywords.map((k) => k.toUpperCase()).filter(Boolean),
   ];
   const homeZips = new Set(cfg.home_zips.map((z) => z.trim()).filter(Boolean));
@@ -950,10 +953,10 @@ function buildLiveModel() {
       });
     }
 
-    const unmasked = t.unmasked_merchant || unmaskVendor(t.merchant).clean;
+    const unmasked = t.unmasked_merchant || unmaskVendor(t.merchant, classifier).clean;
     let canonical = unmasked;
     let tier = t.tier;
-    let category = catLookup.normalizeCategory(normalizeCategoryName(t.category));
+    let category = catLookup.normalizeCategory(t.category);
     let classification_source: ClassificationSource = t.classification_source || "deterministic";
     let confidence: "high" | "medium" | "low" = t.confidence || "high";
     let mapped_by_rule: string | undefined;
@@ -961,18 +964,20 @@ function buildLiveModel() {
     let notes = t.notes || t.user_override?.notes || "";
     let override_updated_at = t.user_override?.updated_at;
     const tags = new Set<string>(t.tags ?? []);
-    if (category.startsWith("Dining")) tags.add("dining");
 
     // If an incoming dataset transaction is marked uncategorized, re-check deterministic classifier first
-    if (category === "Uncategorized — Needs LLM Review" || !category) {
-      const det = classifyDeterministic({
-        raw_merchant: t.merchant,
-        amex_category: t.amex_category,
-        flow: t.flow,
-        foreign_spend: t.foreign_spend,
-        uber_zip: t.uber_zip,
-        passenger: t.passenger,
-      });
+    if (category === unmappedSysCat || !category) {
+      const det = classifyDeterministic(
+        {
+          raw_merchant: t.merchant,
+          amex_category: t.amex_category,
+          flow: t.flow,
+          foreign_spend: t.foreign_spend,
+          uber_zip: t.uber_zip,
+          passenger: t.passenger,
+        },
+        classifier
+      );
       tier = det.tier;
       category = catLookup.normalizeCategory(det.category);
       classification_source = det.classification_source;
@@ -986,9 +991,8 @@ function buildLiveModel() {
         canonical = r.canonical_name || canonical;
         if (r.tier) tier = r.tier;
         if (r.category) {
-          category = catLookup.normalizeCategory(normalizeCategoryName(r.category));
+          category = catLookup.normalizeCategory(r.category);
           if (!r.tier) tier = catLookup.getTierForCategory(category) || tier;
-          if (category.startsWith("Dining")) tags.add("dining");
           classification_source = "rule";
           confidence = "high";
           tags.delete("needs-llm-review");
@@ -1019,9 +1023,8 @@ function buildLiveModel() {
         overridden = true;
       }
       if (txOv.category) {
-        category = catLookup.normalizeCategory(normalizeCategoryName(txOv.category));
+        category = catLookup.normalizeCategory(txOv.category);
         if (!txOv.tier) tier = catLookup.getTierForCategory(category) || tier;
-        if (category.startsWith("Dining")) tags.add("dining");
         classification_source = txOv.source || "manual";
         confidence = "high";
         tags.delete("needs-llm-review");
@@ -1044,7 +1047,7 @@ function buildLiveModel() {
     const base_tier = tier;
     const base_category = category;
 
-    // Travel Intelligence: Passenger + Location + Pre-Trip Booking + Smart Uber ZIP + Date-Window
+    // Travel Intelligence: Passenger + Location + Pre-Trip Booking + Smart Rideshare ZIP + Date-Window (all config-driven)
     let trip_id: string | undefined;
     let trip_name: string | undefined;
     let trip_match_reason: string | undefined;
@@ -1064,15 +1067,15 @@ function buildLiveModel() {
     } else if (t.flow !== "inflow") {
       const hay = `${t.merchant} ${canonical}`.toUpperCase();
       const passengerUpper = (t.passenger || "").toUpperCase();
-      const isDirectTravel = base_category.startsWith("Travel");
-      const isCoreLiving = base_tier.startsWith("1.");
-      const isUberRide =
-        (hay.includes("UBER") && !hay.includes("EATS") && !hay.includes("UBER ONE")) ||
-        /\b(LYFT|OLA\s*CAB|OLACABS|GRAB|BOLT)\b/i.test(hay);
-      const isTravelUber =
-        isUberRide &&
+      const isDirectTravel = catLookup.hasRole(base_category, "travel");
+      const isCoreLiving = catLookup.hasTierRole(base_tier, "core_living");
+      const isRideshare =
+        rideshareIncludeRx.test(hay) &&
+        !rideshareExcludeUpper.some((ex) => hay.includes(ex));
+      const isTravelRideshare =
+        isRideshare &&
         (Boolean(t.foreign_spend) ||
-          hay.includes("UBERBV") ||
+          foreignRideshareUpper.some((fk) => hay.includes(fk)) ||
           (t.uber_zip ? !homeZips.has(t.uber_zip) : true));
       const isExcludedHomeOrOnline = homeExclusions.some((ex) => ex && hay.includes(ex));
 
@@ -1114,7 +1117,7 @@ function buildLiveModel() {
           const bStart = tr.booking_window_start || addDays(tr.start_date, -60);
           const bEnd = tr.booking_window_end || addDays(tr.end_date, 3);
           if (t.date >= bStart && t.date <= bEnd && tr.booking_keywords.some((kw) => kw && hay.includes(kw.toUpperCase()))) {
-            if (isDirectTravel || hay.includes("OEBB") || hay.includes("BOOKING.COM") || hay.includes("METROPOLITAN WASHING")) {
+            if (isDirectTravel || bookingAnchorsUpper.some((bk) => hay.includes(bk))) {
               trip_id = tr.id;
               trip_name = tr.name;
               trip_match_reason = "booking";
@@ -1125,7 +1128,7 @@ function buildLiveModel() {
       }
 
       // Priority 3: Smart Travel Rideshare (non-home ZIP / Airport / Foreign)
-      if (!trip_id && isTravelUber) {
+      if (!trip_id && isTravelRideshare) {
         for (const tr of ov.trips) {
           if (tr.match_date_window === false) continue;
           const uStart = addDays(tr.start_date, -1);
@@ -1139,18 +1142,12 @@ function buildLiveModel() {
         }
       }
 
-      // Priority 4: Date-window fallback for away-from-home in-person spend
-      if (!trip_id && isCoreLiving && t.source !== "HSBC" && t.source !== "BANK" && !isExcludedHomeOrOnline && !isUberRide) {
+      // Priority 4: Date-window fallback for away-from-home in-person spend (excludes fixed_home roles from categories.json)
+      if (!trip_id && isCoreLiving && t.source !== "HSBC" && t.source !== "BANK" && !isExcludedHomeOrOnline && !isRideshare) {
         for (const tr of ov.trips) {
           if (tr.match_date_window === false) continue;
           if (t.date >= tr.start_date && t.date <= tr.end_date) {
-            if (
-              !base_category.startsWith("Subscriptions") &&
-              !base_category.startsWith("Childcare") &&
-              !base_category.startsWith("Utilities") &&
-              !base_category.startsWith("Housing") &&
-              !base_category.startsWith("Insurance")
-            ) {
+            if (!catLookup.hasRole(base_category, "fixed_home")) {
               trip_id = tr.id;
               trip_name = tr.name;
               trip_match_reason = "date_window";
@@ -1163,8 +1160,8 @@ function buildLiveModel() {
 
     if (trip_id) tags.add("travel-trip");
 
-    if (ov.travel_rollup_mode && trip_id && base_tier.startsWith("1.") && !base_category.startsWith("Travel") && !overridden) {
-      category = "Travel — In-Trip Dining, Groceries & Local";
+    if (ov.travel_rollup_mode && trip_id && catLookup.hasTierRole(base_tier, "core_living") && !catLookup.hasRole(base_category, "travel") && !overridden) {
+      category = travelInTripCat;
       reclassified_to_travel = true;
     }
 
@@ -1194,17 +1191,22 @@ function buildLiveModel() {
     };
   });
 
-  // Dynamic Tier & Category rollups
-  const tierMap = new Map<string, Map<string, { hsbc: number; amex: number; apple: number; hsbc_cc: number; total: number; count: number }>>();
+  // Dynamic Tier & Category rollups (with generic by_source breakdown + legacy source fields)
+  const tierMap = new Map<
+    string,
+    Map<string, { hsbc: number; amex: number; apple: number; hsbc_cc: number; by_source: Record<string, number>; total: number; count: number }>
+  >();
   for (const t of effectiveTxns) {
     if (t.flow === "inflow") continue;
     if (!tierMap.has(t.tier)) tierMap.set(t.tier, new Map());
     const cm = tierMap.get(t.tier)!;
-    const cur = cm.get(t.category) || { hsbc: 0, amex: 0, apple: 0, hsbc_cc: 0, total: 0, count: 0 };
+    const cur = cm.get(t.category) || { hsbc: 0, amex: 0, apple: 0, hsbc_cc: 0, by_source: {}, total: 0, count: 0 };
     if (t.source === "HSBC" || t.source === "BANK") cur.hsbc += t.amount;
     else if (t.source === "AMEX") cur.amex += t.amount;
     else if (t.source === "APPLE") cur.apple += t.amount;
     else cur.hsbc_cc += t.amount;
+    const srcLabel = t.account || t.source || "Other";
+    cur.by_source[srcLabel] = (cur.by_source[srcLabel] || 0) + t.amount;
     cur.total += t.amount;
     cur.count += 1;
     cm.set(t.category, cur);
@@ -1215,27 +1217,34 @@ function buildLiveModel() {
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([tierName, cm]) => {
       const categories = [...cm.entries()]
-        .map(([name, v]) => ({
-          name,
-          hsbc: r2(v.hsbc),
-          amex: r2(v.amex),
-          apple: r2(v.apple),
-          hsbc_cc: r2(v.hsbc_cc),
-          total: r2(v.total),
-          count: v.count,
-        }))
+        .map(([name, v]) => {
+          const roundedBySrc: Record<string, number> = {};
+          for (const [k, val] of Object.entries(v.by_source)) {
+            if (Math.abs(val) >= 0.01) roundedBySrc[k] = r2(val);
+          }
+          return {
+            name,
+            hsbc: r2(v.hsbc),
+            amex: r2(v.amex),
+            apple: r2(v.apple),
+            hsbc_cc: r2(v.hsbc_cc),
+            by_source: roundedBySrc,
+            total: r2(v.total),
+            count: v.count,
+          };
+        })
         .sort((a, b) => b.total - a.total);
       const total = r2(categories.reduce((acc, c) => acc + c.total, 0));
       return { tier: tierName, total, categories };
     });
 
-  // KPIs
+  // KPIs (resolved by tier role from categories.json instead of hardcoded tier numbers!)
   const kpis = { ...(raw.kpis || {}) };
-  const coreTier = tiers.find((t) => t.tier.startsWith("1."));
-  const buildTier = tiers.find((t) => t.tier.startsWith("2."));
-  const bizTier = tiers.find((t) => t.tier.startsWith("3."));
-  const taxTier = tiers.find((t) => t.tier.startsWith("4."));
-  const unitemTier = tiers.find((t) => t.tier.startsWith("5."));
+  const coreTier = tiers.find((t) => catLookup.hasTierRole(t.tier, "core_living"));
+  const buildTier = tiers.find((t) => catLookup.hasTierRole(t.tier, "capital"));
+  const bizTier = tiers.find((t) => catLookup.hasTierRole(t.tier, "business"));
+  const taxTier = tiers.find((t) => catLookup.hasTierRole(t.tier, "taxes_wealth"));
+  const unitemTier = tiers.find((t) => catLookup.hasTierRole(t.tier, "unitemized"));
   kpis.external_inflows = r2(effectiveTxns.filter((t) => t.flow === "inflow").reduce((a, t) => a + t.amount, 0));
   kpis.core_living = coreTier?.total ?? 0;
   kpis.core_living_normalized = kpis.core_living_normalized ?? kpis.core_living;
@@ -1282,18 +1291,18 @@ function buildLiveModel() {
     .sort((a, b) => Math.abs(b.total) - Math.abs(a.total))
     .slice(0, 60);
 
-  // Travel Intelligence summary
+  // Travel Intelligence summary (driven by category semantic roles from categories.json!)
   let inTripDiningTotal = 0, inTripGroceriesTotal = 0, inTripUberTotal = 0, inTripOtherLocalTotal = 0, inTripReclassifiedCount = 0;
   let directTravelTotal = 0, unassignedTravelCount = 0, unassignedTravelTotal = 0;
   for (const t of spendTxns) {
-    if (t.base_category.startsWith("Travel")) {
+    if (catLookup.hasRole(t.base_category, "travel")) {
       directTravelTotal += t.amount;
       if (!t.trip_id) { unassignedTravelCount += 1; unassignedTravelTotal += t.amount; }
-    } else if (t.trip_id && t.base_tier.startsWith("1.")) {
+    } else if (t.trip_id && catLookup.hasTierRole(t.base_tier, "core_living")) {
       inTripReclassifiedCount += 1;
-      if (isDiningCategory(t.base_category)) inTripDiningTotal += t.amount;
-      else if (t.base_category.includes("Groceries")) inTripGroceriesTotal += t.amount;
-      else if (t.base_category.includes("Uber") || t.base_category.includes("Rideshare")) inTripUberTotal += t.amount;
+      if (catLookup.hasRole(t.base_category, "dining")) inTripDiningTotal += t.amount;
+      else if (catLookup.hasRole(t.base_category, "groceries")) inTripGroceriesTotal += t.amount;
+      else if (catLookup.hasRole(t.base_category, "rideshare")) inTripUberTotal += t.amount;
       else inTripOtherLocalTotal += t.amount;
     }
   }
@@ -1303,12 +1312,12 @@ function buildLiveModel() {
       const matched = spendTxns.filter((t) => t.trip_id === tr.id);
       let airfare = 0, lodging = 0, rental_rail_ins = 0, uber_transit = 0, dining = 0, groceries = 0, local_other = 0;
       for (const t of matched) {
-        if (t.base_category === "Travel — Airfare & Airlines") airfare += t.amount;
-        else if (t.base_category === "Travel — Hotels, Resorts & Lodging") lodging += t.amount;
-        else if (t.base_category.startsWith("Travel")) rental_rail_ins += t.amount;
-        else if (t.base_category.includes("Uber") || t.base_category.includes("Rideshare")) uber_transit += t.amount;
-        else if (isDiningCategory(t.base_category)) dining += t.amount;
-        else if (t.base_category.includes("Groceries")) groceries += t.amount;
+        if (catLookup.hasRole(t.base_category, "travel_airfare")) airfare += t.amount;
+        else if (catLookup.hasRole(t.base_category, "travel_lodging")) lodging += t.amount;
+        else if (catLookup.hasRole(t.base_category, "travel")) rental_rail_ins += t.amount;
+        else if (catLookup.hasRole(t.base_category, "rideshare")) uber_transit += t.amount;
+        else if (catLookup.hasRole(t.base_category, "dining")) dining += t.amount;
+        else if (catLookup.hasRole(t.base_category, "groceries")) groceries += t.amount;
         else local_other += t.amount;
       }
       const direct = airfare + lodging + rental_rail_ins;
@@ -1345,12 +1354,93 @@ function buildLiveModel() {
     trips: tripsSummary,
   };
   kpis.travel_total = ov.travel_rollup_mode ? travelIntel.combined_travel_total : travelIntel.direct_travel_total;
-  kpis.dining_total = r2(spendTxns.filter((t) => isDiningCategory(t.category)).reduce((a, t) => a + t.amount, 0));
+  kpis.dining_total = r2(spendTxns.filter((t) => catLookup.hasRole(t.category, "dining")).reduce((a, t) => a + t.amount, 0));
+
+  // Generic E-Commerce Order Breakdowns (config/ecommerce.json + dataset overrides + legacy raw.amazon normalization)
+  const ecommerceBreakdowns: EcommerceBreakdown[] = [];
+  const seenEcomIds = new Set<string>();
+  if (Array.isArray(raw.ecommerce_breakdowns)) {
+    for (const eb of raw.ecommerce_breakdowns) {
+      if (!eb?.vendor) continue;
+      const id = (eb.id || slugifyId(eb.vendor)).toLowerCase();
+      seenEcomIds.add(id);
+      ecommerceBreakdowns.push({
+        id,
+        vendor: eb.vendor,
+        total_orders: Number(eb.total_orders || 0),
+        gross_spend: r2(Number(eb.gross_spend ?? eb.gross_amex ?? 0)),
+        direct_refunds: r2(Number(eb.direct_refunds || 0)),
+        net_spend: r2(Number(eb.net_spend ?? eb.net_amex_before_pts ?? 0)),
+        points_credits: eb.points_credits,
+        open_returns_risk: eb.open_returns_risk,
+        buckets: Array.isArray(eb.buckets) ? eb.buckets : [],
+      });
+    }
+  }
+  if (raw.amazon && !seenEcomIds.has("amazon")) {
+    seenEcomIds.add("amazon");
+    ecommerceBreakdowns.push({
+      id: "amazon",
+      vendor: "Amazon",
+      total_orders: Number(raw.amazon.total_orders || 0),
+      gross_spend: r2(Number(raw.amazon.gross_amex ?? raw.amazon.gross_spend ?? 0)),
+      direct_refunds: r2(Number(raw.amazon.direct_refunds || 0)),
+      net_spend: r2(Number(raw.amazon.net_amex_before_pts ?? raw.amazon.net_spend ?? 0)),
+      points_credits: raw.amazon.points_credits,
+      open_returns_risk: raw.amazon.open_returns_risk,
+      buckets: Array.isArray(raw.amazon.buckets) ? raw.amazon.buckets : [],
+    });
+  }
+  // Auto-compute live breakdowns for every marketplace in config/ecommerce.json that has transactions
+  for (const vDef of ecomCfg.vendors || []) {
+    const vid = vDef.id.toLowerCase();
+    if (seenEcomIds.has(vid)) continue;
+    let rx: RegExp;
+    try { rx = new RegExp(vDef.pattern, "i"); } catch { continue; }
+    const matched = spendTxns.filter((t) => rx.test(t.raw_merchant) || rx.test(t.canonical_merchant));
+    if (matched.length === 0) continue;
+    let gross = 0, refunds = 0, orderCount = 0;
+    const catBuckets = new Map<string, { amount: number; count: number; accounts: Set<string> }>();
+    for (const t of matched) {
+      if (t.amount >= 0) {
+        gross += t.amount;
+        orderCount += 1;
+      } else {
+        refunds += Math.abs(t.amount);
+      }
+      const bKey = t.category || "General Orders";
+      const cur = catBuckets.get(bKey) || { amount: 0, count: 0, accounts: new Set<string>() };
+      cur.amount += t.amount;
+      cur.count += 1;
+      cur.accounts.add(t.account);
+      catBuckets.set(bKey, cur);
+    }
+    const net = r2(gross - refunds);
+    const buckets = [...catBuckets.entries()]
+      .map(([name, info]) => ({
+        name,
+        amount: r2(info.amount),
+        count: info.count,
+        note: `${info.count} txn${info.count === 1 ? "" : "s"} across ${[...info.accounts].slice(0, 3).join(", ")}`,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+    seenEcomIds.add(vid);
+    ecommerceBreakdowns.push({
+      id: vid,
+      vendor: vDef.name,
+      total_orders: orderCount,
+      gross_spend: r2(gross),
+      direct_refunds: r2(refunds),
+      net_spend: net,
+      buckets,
+    });
+  }
+  ecommerceBreakdowns.sort((a, b) => b.net_spend - a.net_spend);
 
   // Subscriptions
   const baseSubs = ((raw.subscriptions || []) as any[]).map((s, idx) => {
     const id = `SUB-${String(idx + 1).padStart(2, "0")}`;
-    const gen = GENERIC_CANCEL_META.find((m) => m.pattern.test(s.name));
+    const gen = findCancellationGuide(s.name, cancelGuides);
     const subOv = ov.sub_overrides[id] || ov.sub_overrides[s.name] || {};
     return {
       id,
@@ -1433,19 +1523,20 @@ function buildLiveModel() {
   const existingMetaReport = raw.meta?.report_path && fs.existsSync(raw.meta.report_path) ? raw.meta.report_path : "";
   const effectiveReportPath = fileReports[0]?.file_path || existingMetaReport || "";
 
-  const curLoc = resolveCurrencyLocale(cfg.currency, cfg.locale);
+  const curLoc = resolveCurrencyLocale(cfg.currency, cfg.locale, currenciesList);
 
   // Discover any pending PDF / Excel / unparsed statement docs in effective_statements_dir
+  const llmOnlyExts = new Set(bankFmt.llm_only_extensions.map((e) => e.toLowerCase()));
   const pendingDocsMap = new Map<string, PendingStatementDoc>();
   for (const d of (raw.meta?.needs_llm_extraction || []) as PendingStatementDoc[]) {
     if (d?.file_name) pendingDocsMap.set(d.file_name, d);
   }
   if (!cfg.use_demo_data && eff.effective_statements_dir && fs.existsSync(eff.effective_statements_dir)) {
     const llmCache = loadLlmExtractedStatements(eff.effective_analyses_dir || cfg.analyses_dir);
-    for (const fp of findStatementFiles(eff.effective_statements_dir)) {
+    for (const fp of findStatementFiles(eff.effective_statements_dir, effCfg.configDir)) {
       const bn = path.basename(fp);
       const ext = path.extname(bn).toLowerCase();
-      if ((ext === ".pdf" || ext === ".xlsx" || ext === ".xls" || ext === ".txt") && !llmCache[bn]?.transactions?.length && !pendingDocsMap.has(bn)) {
+      if (llmOnlyExts.has(ext) && !llmCache[bn]?.transactions?.length && !pendingDocsMap.has(bn)) {
         let size_bytes = 0;
         try { size_bytes = fs.statSync(fp).size; } catch { /* ignore */ }
         pendingDocsMap.set(bn, {
@@ -1459,6 +1550,7 @@ function buildLiveModel() {
     }
   }
   const pendingStatementDocs = [...pendingDocsMap.values()];
+  const cardPerks = raw.card_perks || raw.amex_perks || [];
 
   return {
     meta: {
@@ -1469,7 +1561,8 @@ function buildLiveModel() {
       currency: curLoc.currency,
       locale: curLoc.locale,
       currency_symbol: curLoc.symbol,
-      supported_currencies: SUPPORTED_CURRENCIES,
+      supported_currencies: currenciesList,
+      tiers_config: effCfg.categoriesBundle.tiers,
       pending_statement_docs: pendingStatementDocs,
       active_report_name: eff.effective_report_name,
       effective_statements_dir: eff.effective_statements_dir,
@@ -1484,6 +1577,7 @@ function buildLiveModel() {
       github_issues_url: GITHUB_ISSUES_URL,
     },
     workspace: cfg,
+    catLookup,
     categories_config: categoriesConfig,
     classification_stats: clsStats,
     unmapped_merchants: unmappedMerchants,
@@ -1494,7 +1588,9 @@ function buildLiveModel() {
     alerts: raw.alerts || [],
     done_alerts: ov.done_alerts,
     levers: raw.levers || [],
-    amex_perks: raw.amex_perks || [],
+    card_perks: cardPerks,
+    amex_perks: cardPerks,
+    ecommerce_breakdowns: ecommerceBreakdowns,
     amazon: raw.amazon || null,
     merchant_rules: rulesWithStats,
     top_merchants: topRawMerchants,
@@ -1522,7 +1618,8 @@ function filterTransactions(
     sort?: string;
     limit?: number;
     offset?: number;
-  }
+  },
+  catLookup?: CategoryLookup
 ) {
   let rows = txns;
   if (opts.search && opts.search.trim()) {
@@ -1560,9 +1657,10 @@ function filterTransactions(
     else rows = rows.filter((t) => t.classification_source === opts.classification_status);
   }
   if (opts.trip && opts.trip !== "ALL") {
+    const isTravelCat = (c: string) => (catLookup ? catLookup.hasRole(c, "travel") : false);
     if (opts.trip === "ANY_TRIP") rows = rows.filter((t) => Boolean(t.trip_id));
-    else if (opts.trip === "IN_TRIP_RECLASSIFIED") rows = rows.filter((t) => Boolean(t.trip_id) && !t.base_category.startsWith("Travel"));
-    else if (opts.trip === "UNASSIGNED_TRAVEL") rows = rows.filter((t) => !t.trip_id && t.base_category.startsWith("Travel"));
+    else if (opts.trip === "IN_TRIP_RECLASSIFIED") rows = rows.filter((t) => Boolean(t.trip_id) && !isTravelCat(t.base_category));
+    else if (opts.trip === "UNASSIGNED_TRAVEL") rows = rows.filter((t) => !t.trip_id && isTravelCat(t.base_category));
     else if (opts.trip === "HOME_ONLY") rows = rows.filter((t) => !t.trip_id);
     else rows = rows.filter((t) => t.trip_id === opts.trip || t.trip_name === opts.trip);
   }
@@ -1701,17 +1799,20 @@ function filterTransactions(
 
 function makeDashboardPayload(args: { tab?: string; search?: string; category?: string; month?: string; trip?: string } = {}) {
   const m = buildLiveModel();
-  const initialTxns = filterTransactions(m.transactions, {
-    search: args.search,
-    category: args.category,
-    month: args.month,
-    trip: args.trip,
-    flow: "spend",
-    limit: 80,
-  });
-  const catLookup = buildCategoryLookup(m.categories_config);
-  const categories = [...new Set([...catLookup.allCategoryNames, ...m.transactions.map((t) => t.category)])].sort();
-  const tiersList = [...new Set([...m.categories_config.map((g) => g.tier), ...m.transactions.map((t) => t.tier)])].sort();
+  const initialTxns = filterTransactions(
+    m.transactions,
+    {
+      search: args.search,
+      category: args.category,
+      month: args.month,
+      trip: args.trip,
+      flow: "spend",
+      limit: 80,
+    },
+    m.catLookup
+  );
+  const categories = [...new Set([...m.catLookup.allCategoryNames, ...m.transactions.map((t) => t.category)])].sort();
+  const tiersList = [...new Set([...m.catLookup.allTiers.map((t) => t.name), ...m.categories_config.map((g) => g.tier), ...m.transactions.map((t) => t.tier)])].sort();
   const tagsList = [...new Set([...m.categories_config.flatMap((g) => [...g.tags, ...g.sublevels.flatMap((s) => s.tags)]), ...m.transactions.flatMap((t) => t.tags)])].sort();
   const sourcesList = [...new Set(m.transactions.map((t) => t.source))].sort();
   const membersList = [...new Set(m.transactions.map((t) => t.who))].sort();
@@ -1735,7 +1836,9 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
     alerts: m.alerts,
     done_alerts: m.done_alerts,
     levers: m.levers,
+    card_perks: m.card_perks,
     amex_perks: m.amex_perks,
+    ecommerce_breakdowns: m.ecommerce_breakdowns,
     amazon: m.amazon,
     merchant_rules: m.merchant_rules,
     top_merchants: m.top_merchants,
@@ -1755,7 +1858,7 @@ function makeDashboardPayload(args: { tab?: string; search?: string; category?: 
 
 const server = new McpServer({
   name: "household-finance",
-  version: "2.6.0",
+  version: "2.7.0",
 });
 
 // UI Resource
@@ -1856,8 +1959,8 @@ server.registerTool(
   },
   async (args) => {
     const m = buildLiveModel();
-    const res = filterTransactions(m.transactions, args);
-    const f = (n: number) => formatMoney(n, m.meta.currency, m.meta.locale, 2);
+    const res = filterTransactions(m.transactions, args, m.catLookup);
+    const f = (n: number) => formatMoney(n, m.meta.currency, m.meta.locale, 2, m.meta.supported_currencies);
     const summaryLine =
       res.inflow_count > 0 && res.outflow_count > 0
         ? `Matched ${res.total_count} transactions (Spend: ${f(res.outflow_total)} across ${res.outflow_count} txns | Inflows: ${f(res.inflow_total)} across ${res.inflow_count} txns | Net Cash Flow: ${f(res.net_cashflow)}).`
@@ -1876,11 +1979,11 @@ server.registerTool(
   {
     title: "Get Household Finance Audit Section",
     description:
-      "Fetch live structured data for overview, tiers, monthly, trips, subscriptions, alerts, amex_perks, amazon, optimization, merchants, reports, setup, or unmapped (Stage 2 LLM classification queue).",
+      "Fetch live structured data for overview, tiers, monthly, trips, subscriptions, alerts, card_perks (or amex_perks), ecommerce (or amazon), optimization, merchants, reports, setup, or unmapped (Stage 2 LLM classification queue).",
     inputSchema: {
       section: z.enum([
         "overview", "tiers", "monthly", "trips", "subscriptions", "alerts",
-        "amex_perks", "amazon", "optimization", "merchants", "reports", "setup", "unmapped",
+        "card_perks", "amex_perks", "ecommerce", "amazon", "optimization", "merchants", "reports", "setup", "unmapped",
       ]),
     },
     _meta: { ui: { visibility: ["model", "app"] } },
@@ -1894,8 +1997,10 @@ server.registerTool(
       trips: { travel_intel: m.travel_intel },
       subscriptions: { subscriptions: m.subscriptions },
       alerts: { alerts: m.alerts, done_alerts: m.done_alerts },
-      amex_perks: { amex_perks: m.amex_perks },
-      amazon: { amazon: m.amazon },
+      card_perks: { card_perks: m.card_perks },
+      amex_perks: { card_perks: m.card_perks, amex_perks: m.amex_perks },
+      ecommerce: { ecommerce_breakdowns: m.ecommerce_breakdowns },
+      amazon: { ecommerce_breakdowns: m.ecommerce_breakdowns, amazon: m.amazon },
       optimization: { levers: m.levers },
       merchants: { config_dir: m.meta.config_dir, categories_config: m.categories_config, merchant_rules: m.merchant_rules, top_merchants: m.top_merchants },
       reports: { llm_reports: m.llm_reports },
@@ -1958,8 +2063,8 @@ server.registerTool(
     }
 
     const effCfg = loadEffectiveConfig(cfg, ov);
-    const catLookup = buildCategoryLookup(effCfg.categories);
-    const normalizedCat = args.category ? catLookup.normalizeCategory(normalizeCategoryName(args.category)) : undefined;
+    const catLookup = buildCategoryLookup(effCfg.categoriesBundle);
+    const normalizedCat = args.category ? catLookup.normalizeCategory(args.category) : undefined;
     let chosenTier = args.tier || target.base_tier;
     if (!args.tier && normalizedCat) {
       chosenTier = catLookup.getTierForCategory(normalizedCat) || m.transactions.find((t) => t.base_category === normalizedCat)?.base_tier || chosenTier;
@@ -2082,9 +2187,9 @@ server.registerTool(
 // Tool 5: Shared Config/ Manager — Cross-Year Merchant Rules (Substring & Regex) + Customizable Categories & Sublevels
 const ruleItemSchema = z.object({
   id: z.string().optional(),
-  pattern: z.string().min(2).describe("Substring or regular expression (e.g. 'ACH PAYMENT TO EASTMAN CREDIT U-[A-Z0-9]+')"),
+  pattern: z.string().min(2).describe("Substring or regular expression (e.g. 'ACH PAYMENT TO PACIFIC CREDIT U-[A-Z0-9]+')"),
   match_mode: z.enum(["substring", "regex"]).optional().describe("'substring' (default) or 'regex' (also auto-detected if wrapped in /.../)"),
-  canonical_name: z.string().min(1).describe("Clean canonical merchant name (e.g. 'Eastman Credit Union')"),
+  canonical_name: z.string().min(1).describe("Clean canonical merchant name (e.g. 'Pacific Credit Union')"),
   tier: z.string().optional(),
   category: z.string().optional(),
   tags: z.array(z.string()).optional().describe("Custom tags attached to every transaction matching this rule (e.g. ['mortgage', 'fixed-cost'])"),
@@ -2143,7 +2248,7 @@ server.registerTool(
       const targetId = (args.category_id || "").trim() || slugifyId(name);
       const idx = cats.findIndex((c) => c.id === targetId || c.name.toLowerCase() === name.toLowerCase());
       const existing = idx >= 0 ? cats[idx] : undefined;
-      const tier = (args.tier || existing?.tier || "1. Core Household Living").trim();
+      const tier = (args.tier || existing?.tier || buildCategoryLookup(effCfg.categoriesBundle).getTierByRole("core_living")).trim();
       const rawSubs = args.sublevels ?? existing?.sublevels ?? [];
       const sublevels = rawSubs.map((s, i) => {
         const sName = s.name.trim();
@@ -2166,7 +2271,7 @@ server.registerTool(
       };
       if (idx >= 0) cats[idx] = nextGroup;
       else cats.push(nextGroup);
-      const savedPath = effCfg.configDir ? saveCategoriesConfig(effCfg.configDir, cats) : "";
+      const savedPath = effCfg.configDir ? saveCategoriesConfig(effCfg.configDir, cats, effCfg.categoriesBundle.tiers, effCfg.categoriesBundle.system_categories) : "";
       const updated = makeDashboardPayload();
       return {
         content: [
@@ -2232,7 +2337,7 @@ server.registerTool(
 
     if (items.length === 0) return { content: [{ type: "text", text: "No rules provided." }], isError: true };
 
-    const catLookup = buildCategoryLookup(effCfg.categories);
+    const catLookup = buildCategoryLookup(effCfg.categoriesBundle);
     const now = new Date().toISOString().slice(0, 10);
     const savedIds: string[] = [];
     for (let i = 0; i < items.length; i++) {
@@ -2248,7 +2353,7 @@ server.registerTool(
       if (idx < 0) idx = rules.findIndex((r) => r.pattern.toUpperCase() === pattern.toUpperCase());
 
       const normCat = it.category?.trim() ? catLookup.normalizeCategory(it.category.trim()) : "";
-      const resolvedTier = it.tier?.trim() || (normCat ? catLookup.getTierForCategory(normCat) || "1. Core Household Living" : "");
+      const resolvedTier = it.tier?.trim() || (normCat ? catLookup.getTierForCategory(normCat) || catLookup.getTierByRole("core_living") : "");
 
       const rule: MerchantRule = {
         id: idx >= 0 ? rules[idx].id : `R${String(Date.now() + i).slice(-5)}`,
